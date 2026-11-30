@@ -109,6 +109,54 @@ class StcRowValidationServiceSpec extends SpecBase {
       result.toOption.get._1.head.validationErrors mustBe Seq.empty
     }
 
+    "store a relief name that differs only by case or spaces with its official name, so later exact matches find it" in {
+      val row = ParsedRow(
+        rowNumber = 4,
+        cells = Seq(
+          ParsedCell(columnIndex.find(StcColumns.sellerName).getOrElse(-1), "Seller Ltd"),
+          ParsedCell(columnIndex.find(StcColumns.sellerAddressInUK).getOrElse(-1), "yes"),
+          ParsedCell(columnIndex.find(StcColumns.sellerAddressLine1).getOrElse(-1), "1 Seller Street"),
+          ParsedCell(columnIndex.find(StcColumns.sellerPostcode).getOrElse(-1), "AA1 1AA"),
+          ParsedCell(columnIndex.find(StcColumns.connectedPersons).getOrElse(-1), "no"),
+          ParsedCell(columnIndex.find(StcColumns.applyingForRelief).getOrElse(-1), "yes"),
+          ParsedCell(columnIndex.find(StcColumns.whatRelief).getOrElse(-1), "  group RELIEF "),
+          ParsedCell(columnIndex.find(StcColumns.securitiesTarget).getOrElse(-1), "Target Ltd"),
+          ParsedCell(columnIndex.find(StcColumns.companyRegistrationNumber).getOrElse(-1), "12345678"),
+          ParsedCell(columnIndex.find(StcColumns.chargingPoint).getOrElse(-1), "20/02/2026"),
+          ParsedCell(columnIndex.find(StcColumns.taxRate).getOrElse(-1), "0.5%"),
+          ParsedCell(columnIndex.find(StcColumns.whatTypeOfSecurities).getOrElse(-1), "shares"),
+          ParsedCell(columnIndex.find(StcColumns.typeOfShares).getOrElse(-1), "ordinary"),
+          ParsedCell(columnIndex.find(StcColumns.securitiesQuantity).getOrElse(-1), "100"),
+          ParsedCell(columnIndex.find(StcColumns.amountPaidForSecurities).getOrElse(-1), "1000"),
+          ParsedCell(columnIndex.find(StcColumns.totalMarketValue).getOrElse(-1), "1500"),
+          ParsedCell(columnIndex.find(StcColumns.purchasingShares).getOrElse(-1), "yes")
+        )
+      )
+
+      val result = service.validateStream(Seq(row).iterator, headers, affinityGroupKeyInd, STF, 25, 10000, reliefNames = StubReliefsService.names)
+
+      val rows = result.toOption.get._1
+      rows.head.parsedRow.whatReliefAreYouApplyingFor mustBe Some("Group Relief")
+      rows.head.validationErrors.exists(_.fieldName == "whatReliefAreYouApplyingFor") mustBe false
+    }
+
+    "leave a relief name that already matches exactly, and an unknown one, unchanged" in {
+      def relief(value: String) = ParsedRow(
+        rowNumber = 4,
+        cells = Seq(
+          ParsedCell(columnIndex.find(StcColumns.applyingForRelief).getOrElse(-1), "yes"),
+          ParsedCell(columnIndex.find(StcColumns.whatRelief).getOrElse(-1), value)
+        )
+      )
+
+      def nameAfter(value: String) =
+        service.validateStream(Seq(relief(value)).iterator, headers, affinityGroupKeyInd, STF, 25, 10000, reliefNames = StubReliefsService.names)
+          .toOption.get._1.head.parsedRow.whatReliefAreYouApplyingFor
+
+      nameAfter("Group Relief") mustBe Some("Group Relief")
+      nameAfter("Made Up Relief") mustBe Some("Made Up Relief")
+    }
+
     "combine basic and conditional validation errors" in {
       val row = ParsedRow(
         rowNumber = 4,

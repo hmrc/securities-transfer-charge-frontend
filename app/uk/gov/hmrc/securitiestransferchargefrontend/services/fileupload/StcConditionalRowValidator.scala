@@ -38,7 +38,7 @@ class StcConditionalRowValidator @Inject()(
                 template: StcTemplate,
                 affinityKey: String,
                 journeyType: JourneyType,
-                reliefNames: Set[String]
+                reliefNames: ReliefNames
               )(implicit cols: ColumnIndexBuilder): Seq[StcRowValidationError] = {
 
     template match {
@@ -58,7 +58,7 @@ class StcConditionalRowValidator @Inject()(
                         row: ParsedStcRow,
                         affinityKey: String,
                         journeyType: JourneyType,
-                        reliefNames: Set[String]
+                        reliefNames: ReliefNames
                       )(implicit cols: ColumnIndexBuilder): Seq[StcRowValidationError] =
     validateReliefType(row, affinityKey, reliefNames) ++
       validateTypeOfSecurities(row, affinityKey) ++
@@ -72,7 +72,7 @@ class StcConditionalRowValidator @Inject()(
                    row: ParsedStcRow,
                    affinityKey: String,
                    journeyType: JourneyType,
-                        reliefNames: Set[String]
+                   reliefNames: ReliefNames
                  )(implicit cols: ColumnIndexBuilder): Seq[StcRowValidationError] =
     validateReliefType(row, affinityKey, reliefNames) ++
       validateTypeOfSecurities(row, affinityKey) ++
@@ -84,7 +84,7 @@ class StcConditionalRowValidator @Inject()(
                     row: ParsedStcRow,
                     affinityKey: String,
                     journeyType: JourneyType,
-                        reliefNames: Set[String]
+                    reliefNames: ReliefNames
                   )(implicit cols: ColumnIndexBuilder): Seq[StcRowValidationError] =
     validateReliefType(row, affinityKey, reliefNames) ++
       validateTotalMarketValue(row, affinityKey, journeyType) ++
@@ -115,7 +115,7 @@ class StcConditionalRowValidator @Inject()(
   private def validateReliefType(
                                   row: ParsedStcRow,
                                   affinityKey: String,
-                                  reliefNames: Set[String]
+                                  reliefNames: ReliefNames
                                 )(implicit cols: ColumnIndexBuilder): Seq[StcRowValidationError] = {
 
     row.applyingForRelief match {
@@ -142,7 +142,7 @@ class StcConditionalRowValidator @Inject()(
               )
             )
 
-          case Some(value) if !ReliefNames.isAllowed(value, reliefNames) =>
+          case Some(value) if !reliefNames.isAllowed(value) =>
             Seq(
               support.error(
                 row.rowNumber,

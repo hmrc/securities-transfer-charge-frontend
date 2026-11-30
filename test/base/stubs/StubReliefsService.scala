@@ -49,5 +49,5 @@ object StubReliefsService {
   ).map(Relief(_, 100))
 
   // In the form the upload validator expects: see ReliefNames.from.
-  val names: Set[String] = ReliefNames.from(reliefs)
+  val names: ReliefNames = ReliefNames.from(reliefs)
 }

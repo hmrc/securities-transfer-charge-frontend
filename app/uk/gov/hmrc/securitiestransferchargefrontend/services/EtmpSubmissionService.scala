@@ -18,7 +18,7 @@ package uk.gov.hmrc.securitiestransferchargefrontend.services
 
 import play.api.Logging
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.securitiestransferchargefrontend.clients.{EtmpSubmissionClient, ReliefsUnavailableException}
+import uk.gov.hmrc.securitiestransferchargefrontend.clients.EtmpSubmissionClient
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.TransferType.{SH03, STF}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{SubmissionId, SubscriptionId, TransferType}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{Relief, UserAnswers}
@@ -41,21 +41,21 @@ import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Success
 
 trait EtmpSubmissionService:
-  def submitSingleStf(subscriptionId: SubscriptionId, userAnswers: UserAnswers, affinityData: AffinityData)(implicit hc: HeaderCarrier): Future[SubmissionCreateResponse]
-  def submitSingleSh03(subscriptionId: SubscriptionId, userAnswers: UserAnswers, affinityData: AffinityData)(implicit hc: HeaderCarrier): Future[SubmissionCreateResponse]
-  def submitBulkStf(subscriptionId: SubscriptionId, rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData)(implicit hc: HeaderCarrier): Future[SubmissionCreateResponse]
-  def submitBulkSH03(subscriptionId: SubscriptionId, rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData)(implicit hc: HeaderCarrier): Future[SubmissionCreateResponse]
+  def submitSingleStf(subscriptionId: SubscriptionId, userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])(implicit hc: HeaderCarrier): Future[SubmissionCreateResponse]
+  def submitSingleSh03(subscriptionId: SubscriptionId, userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])(implicit hc: HeaderCarrier): Future[SubmissionCreateResponse]
+  def submitBulkStf(subscriptionId: SubscriptionId, rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])(implicit hc: HeaderCarrier): Future[SubmissionCreateResponse]
+  def submitBulkSH03(subscriptionId: SubscriptionId, rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])(implicit hc: HeaderCarrier): Future[SubmissionCreateResponse]
 
   def getTransaction(subscriptionId: SubscriptionId, utrn: String)(implicit hc: HeaderCarrier): Future[GetTransactionResult]
 
   def getSubmissionDataStf(userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief]): Option[(SingleTransferRequest, StfTransaction)]
   def getSubmissionDataSh03(userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief]): Option[(SingleTransferDeclaration, SingleTransferRequest)]
 
-class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmissionClient, reliefsService: ReliefsService)(implicit ec: ExecutionContext) extends EtmpSubmissionService with Logging:
-  override def submitSingleStf (subscriptionId: SubscriptionId, userAnswers: UserAnswers, affinityData: AffinityData)
+class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmissionClient)(implicit ec: ExecutionContext) extends EtmpSubmissionService with Logging:
+  override def submitSingleStf (subscriptionId: SubscriptionId, userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])
                                (implicit hc: HeaderCarrier): Future[SubmissionCreateResponse] = {
     userAnswers.get(StfTransaction).map { stfSingleReq =>
-      withReliefs(userAnswers) { reliefs =>
+      unlessReliefUnknown(userAnswers) {
         val stfReq = UserAnswersTransforms.toStfRequest(stfSingleReq, affinityData, reliefs)
         val etmpPayload = SubmissionBatchPayload.stfPayload(List(stfReq))
         submitBatchTransfer(subscriptionId, userAnswers, etmpPayload)
@@ -63,10 +63,10 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
     }.getOrElse(handleSubmitSingleFailure(STF, userAnswers.submissionId))
   }
 
-  override def submitSingleSh03(subscriptionId: SubscriptionId, userAnswers: UserAnswers, affinityData: AffinityData)
+  override def submitSingleSh03(subscriptionId: SubscriptionId, userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])
                                (implicit hc: HeaderCarrier): Future[SubmissionCreateResponse] = {
     userAnswers.get(Sh03Transaction).map { sh03SingleReq =>
-      withReliefs(userAnswers) { reliefs =>
+      unlessReliefUnknown(userAnswers) {
         val sh03Req = UserAnswersTransforms.toSh03Request(sh03SingleReq, affinityData, reliefs)
         val declaration = createDeclaration(userAnswers)
         val etmpPayload = SubmissionBatchPayload.sh03Payload(declaration, List(sh03Req))
@@ -77,42 +77,35 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
 
   private val submissionFailure = Future.successful(SubmissionCreateResponseFailure)
 
-  // The relief percentage submitted must come from the current list of reliefs. If the list cannot be had, or a
-  // claimed relief is not in it, we cannot say what percentage to submit, so the submission fails and is not sent.
-  private def withReliefs(userAnswers: UserAnswers)(submit: Seq[Relief] => Future[SubmissionCreateResponse])
-                         (implicit hc: HeaderCarrier): Future[SubmissionCreateResponse] =
-    reliefsService.getReliefs().flatMap { reliefs =>
-      try submit(reliefs)
-      catch
-        case e: UnknownReliefException =>
-          logger.warn(s"Not submitting ${userAnswers.submissionId}: ${e.getMessage}")
-          submissionFailure
-    }.recoverWith {
-      case e: ReliefsUnavailableException =>
-        logger.warn(s"Not submitting ${userAnswers.submissionId}: the reliefs are unavailable", e)
+  // The relief percentage submitted comes from the list of reliefs. If a claimed relief is not in it we cannot say what
+  // percentage to submit, so the submission fails and is not sent.
+  private def unlessReliefUnknown(userAnswers: UserAnswers)(submit: => Future[SubmissionCreateResponse]): Future[SubmissionCreateResponse] =
+    try submit
+    catch
+      case e: UnknownReliefException =>
+        logger.warn(s"Not submitting ${userAnswers.submissionId}: ${e.getMessage}")
         submissionFailure
-    }
-  
+
   private def handleSubmitSingleFailure(transferType: TransferType, submissionId: SubmissionId): Future[SubmissionCreateResponse] = {
     logger.warn(s"Failed to submit single ${transferType.toString} transaction $submissionId - could not parse user answers.")
     submissionFailure
   }
   
-  override def submitBulkStf(subscriptionId: SubscriptionId, rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData)
+  override def submitBulkStf(subscriptionId: SubscriptionId, rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])
                             (implicit hc: HeaderCarrier): Future[SubmissionCreateResponse] =
     val agentReference = getAgentReference(userAnswers)
-    withReliefs(userAnswers) { reliefs =>
+    unlessReliefUnknown(userAnswers) {
       val requests = rows.map(r => RowTransforms.fromValidatedStcRowToStfRequest(r.parsedRow, affinityData, reliefs, agentReference))
       val etmpPayload = SubmissionBatchPayload.stfPayload(requests)
       submitBatchTransfer(subscriptionId, userAnswers, etmpPayload)
     }
 
-  override def submitBulkSH03(subscriptionId: SubscriptionId, rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData)
+  override def submitBulkSH03(subscriptionId: SubscriptionId, rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])
                              (implicit hc: HeaderCarrier): Future[SubmissionCreateResponse] = {
     getCompanyDetails(userAnswers).map { companyDetails =>
       val declaration = createDeclaration(userAnswers, BulkRoleAtPurchasingCompanyPage)
       val agentReference = getAgentReference(userAnswers)
-      withReliefs(userAnswers) { reliefs =>
+      unlessReliefUnknown(userAnswers) {
         val requests = rows.map(r => RowTransforms.fromValidatedStcRowToSh03Request(companyDetails)(r.parsedRow, affinityData, reliefs, agentReference))
         val etmpPayload = SubmissionBatchPayload.sh03Payload(declaration, requests)
         submitBatchTransfer(subscriptionId, userAnswers, etmpPayload)

@@ -18,13 +18,22 @@ package uk.gov.hmrc.securitiestransferchargefrontend.services.fileupload
 
 import uk.gov.hmrc.securitiestransferchargefrontend.models.Relief
 
-/** Helpers for checking a relief name from an uploaded file against the current list of reliefs. */
+/** The reliefs that a relief name in an uploaded file can be checked against.
+  *
+  * Matching ignores case and surrounding spaces. `officialName` gives the name as it appears in the list of reliefs, so
+  * that a row can be stored with the official name and every later exact-match lookup finds it.
+  */
+final case class ReliefNames private (official: Map[String, String]) {
+
+  def isAllowed(value: String): Boolean = official.contains(ReliefNames.normalise(value))
+
+  def officialName(value: String): Option[String] = official.get(ReliefNames.normalise(value))
+}
+
 object ReliefNames {
 
-  def from(reliefs: Seq[Relief]): Set[String] = reliefs.map(r => normalise(r.name)).toSet
-
-  /** \`allowed\` is the result of [[from]]. Matching ignores case and surrounding spaces. */
-  def isAllowed(value: String, allowed: Set[String]): Boolean = allowed.contains(normalise(value))
+  def from(reliefs: Seq[Relief]): ReliefNames =
+    new ReliefNames(reliefs.map(relief => normalise(relief.name) -> relief.name).toMap)
 
   private def normalise(value: String): String = value.trim.toLowerCase
 }

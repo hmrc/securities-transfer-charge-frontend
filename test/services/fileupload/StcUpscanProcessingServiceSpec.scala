@@ -107,7 +107,7 @@ class StcUpscanProcessingServiceSpec extends SpecBase with EitherValues with Moc
       result.left.value mustBe (parseError, 0L)
 
       verify(upscanFileDownloadConnector, never()).download(any[String])(any[HeaderCarrier])
-      verify(stcUploadProcessingService, never()).process(any[UploadedFile], any[String], any[JourneyType], any[Set[String]])
+      verify(stcUploadProcessingService, never()).process(any[UploadedFile], any[String], any[JourneyType], any[ReliefNames])
     }
 
     "fail when the upload status is not Ready" in {

@@ -22,25 +22,41 @@ import uk.gov.hmrc.securitiestransferchargefrontend.services.fileupload.ReliefNa
 
 class ReliefNamesSpec extends SpecBase {
 
-  private val allowed = ReliefNames.from(Seq(Relief("Charities Relief", 100), Relief("PISCES", 100)))
+  private val reliefNames = ReliefNames.from(Seq(Relief("Charities Relief", 100), Relief("PISCES", 100)))
 
   "ReliefNames.isAllowed" - {
 
     "must allow a name in the list" in {
-      ReliefNames.isAllowed("Charities Relief", allowed) mustBe true
+      reliefNames.isAllowed("Charities Relief") mustBe true
     }
 
     "must ignore case and surrounding spaces" in {
-      ReliefNames.isAllowed("  charities RELIEF ", allowed) mustBe true
-      ReliefNames.isAllowed("pisces", allowed) mustBe true
+      reliefNames.isAllowed("  charities RELIEF ") mustBe true
+      reliefNames.isAllowed("pisces") mustBe true
     }
 
     "must reject a name not in the list" in {
-      ReliefNames.isAllowed("Made Up Relief", allowed) mustBe false
+      reliefNames.isAllowed("Made Up Relief") mustBe false
     }
 
     "must reject everything when there are no reliefs" in {
-      ReliefNames.isAllowed("Charities Relief", ReliefNames.from(Seq.empty)) mustBe false
+      ReliefNames.from(Seq.empty).isAllowed("Charities Relief") mustBe false
+    }
+  }
+
+  "ReliefNames.officialName" - {
+
+    "must give the name as it appears in the list when the case or spaces differ" in {
+      reliefNames.officialName("  charities RELIEF ") mustBe Some("Charities Relief")
+      reliefNames.officialName("pisces") mustBe Some("PISCES")
+    }
+
+    "must give the same name back when it already matches exactly" in {
+      reliefNames.officialName("Charities Relief") mustBe Some("Charities Relief")
+    }
+
+    "must give nothing for a name not in the list" in {
+      reliefNames.officialName("Made Up Relief") mustBe None
     }
   }
 }

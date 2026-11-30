@@ -28,7 +28,7 @@ class StcFileValidationService @Inject()(
                                           stcRowValidationService: StcRowValidationService
                                         ) {
 
-  def validateStream(rowStream: Iterator[ParsedRow], headers: Seq[String], affinityKey: String, journeyType: JourneyType, reliefNames: Set[String]): Either[(FileParseError, Long), (StcFileValidationResponse, Long)] = {
+  def validateStream(rowStream: Iterator[ParsedRow], headers: Seq[String], affinityKey: String, journeyType: JourneyType, reliefNames: ReliefNames): Either[(FileParseError, Long), (StcFileValidationResponse, Long)] = {
     stcRowValidationService.validateStream(rowStream, headers, affinityKey, journeyType, config.maxErrorsAllowed, config.maxRows, reliefNames).map { (rows, validationTime) =>
       (
         StcFileValidationResponse(

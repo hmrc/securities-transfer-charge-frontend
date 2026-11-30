@@ -19,7 +19,7 @@ package uk.gov.hmrc.securitiestransferchargefrontend.services
 import play.api.Logging
 import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.securitiestransferchargefrontend.clients.SaveAndReturnClient
+import uk.gov.hmrc.securitiestransferchargefrontend.clients.{ReliefsUnavailableException, SaveAndReturnClient}
 import uk.gov.hmrc.securitiestransferchargefrontend.clients.registration.Subscription
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.{StcDataRequest, UniqueIdentifier}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.TransferType.*
@@ -38,7 +38,6 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.control.NonFatal
-import scala.util.{Failure, Success}
 
 trait TransactionSubmissionService:
   def submitSingleStf(implicit request: StcDataRequest[?]): Future[Boolean]
@@ -75,14 +74,18 @@ final class TransactionSubmissionServiceImpl @Inject()(
     for {
       subscription <- subscriptionService.getSubscription(request.request.subscriptionId)
       affinityData = getAffinityData(subscription)(request.request.affinityGroup)
-      response <- submit(
-        request.request.subscriptionId,
-        request.userAnswers,
-        affinityData
-      )
+      reliefs <- reliefsFor(submissionId)
+      response <- reliefs.fold(submissionFailure) { reliefs =>
+        submit(
+          request.request.subscriptionId,
+          request.userAnswers,
+          affinityData,
+          reliefs
+        )
+      }
 
       _ = response.fold(
-        onSuccess        = handleSingleSuccess(transferType, affinityData),
+        onSuccess        = handleSingleSuccess(transferType, affinityData, reliefs.getOrElse(Seq.empty)),
         onPartialFailure = handleSinglePartialFailure(transferType),
         onFailure        = handleSingleFailure(transferType, submissionId)
       )
@@ -105,15 +108,19 @@ final class TransactionSubmissionServiceImpl @Inject()(
       _ <- bulkStatusService.markAsProcessing(group, submissionId)
       subscription <- subscriptionService.getSubscription(request.request.subscriptionId)
       affinityData = getAffinityData(subscription)(request.request.affinityGroup)
-      response <- submit(
-        request.request.subscriptionId,
-        rows,
-        request.userAnswers,
-        affinityData
-      )
+      reliefs <- reliefsFor(submissionId)
+      response <- reliefs.fold(submissionFailure) { reliefs =>
+        submit(
+          request.request.subscriptionId,
+          rows,
+          request.userAnswers,
+          affinityData,
+          reliefs
+        )
+      }
 
       _ = response.fold(
-        onSuccess        = handleBulkSuccess(transferType, affinityData, rows.size),
+        onSuccess        = handleBulkSuccess(transferType, affinityData, rows.size, reliefs.getOrElse(Seq.empty)),
         onPartialFailure = handleBulkPartialFailure(transferType),
         onFailure        = handleBulkFailure(transferType, submissionId)
       )
@@ -121,7 +128,18 @@ final class TransactionSubmissionServiceImpl @Inject()(
     } yield response.isSuccessful
   }
 
-  private type SubmitFunction = (SubscriptionId, UserAnswers, AffinityData) => Future[SubmissionCreateResponse]
+  private val submissionFailure: Future[SubmissionCreateResponse] = Future.successful(SubmissionCreateResponseFailure)
+
+  // The relief percentage submitted comes from the list of reliefs, so without it nothing is sent. The same list is
+  // used for the post-submission audit data, so it is only fetched once per submission.
+  private def reliefsFor(submissionId: SubmissionId)(implicit hc: HeaderCarrier): Future[Option[Seq[Relief]]] =
+    reliefsService.getReliefs().map(Option(_)).recover {
+      case e: ReliefsUnavailableException =>
+        logger.warn(s"Not submitting $submissionId: the reliefs are unavailable", e)
+        None
+    }
+
+  private type SubmitFunction = (SubscriptionId, UserAnswers, AffinityData, Seq[Relief]) => Future[SubmissionCreateResponse]
 
   private val submitFunctionFor: TransferType => HeaderCarrier ?=> SubmitFunction = {
     case STF   => etmpSubmissionService.submitSingleStf
@@ -129,7 +147,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
     case Other => throw new NotImplementedError("Transaction type Other is not supported.")
   }
 
-  private type BulkSubmitFunction = (SubscriptionId, Seq[ValidatedStcRow], UserAnswers, AffinityData) => Future[SubmissionCreateResponse]
+  private type BulkSubmitFunction = (SubscriptionId, Seq[ValidatedStcRow], UserAnswers, AffinityData, Seq[Relief]) => Future[SubmissionCreateResponse]
 
   private val bulkSubmitFunctionFor: TransferType => HeaderCarrier ?=> BulkSubmitFunction = {
     case STF   => etmpSubmissionService.submitBulkStf
@@ -143,7 +161,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
     req.request.credentialId
   )
 
-  private def handleSingleSuccess(transferType: TransferType, affinityData: AffinityData)(successResponse: SubmissionCreateResponseSuccess)
+  private def handleSingleSuccess(transferType: TransferType, affinityData: AffinityData, reliefs: Seq[Relief])(successResponse: SubmissionCreateResponseSuccess)
                                  (implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
     val (subscriptionId, affinityGroup, credentialId) = extractComponentsFrom(request)
     val submissionId = successResponse.submissionId
@@ -152,7 +170,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
     transactionResponseRepository.store(submissionId, successResponse)
     saveAndReturnClient.deleteDraft(submissionId)
     sendSingleSubmissionDataToNRS(submissionId, successResponse.utrn)
-    sendSubmissionDataToAudit(transferType, affinityData, successResponse)
+    sendSubmissionDataToAudit(transferType, affinityData, successResponse, reliefs)
   }
 
   private def handleSinglePartialFailure(transferType: TransferType)(pf: SubmissionCreateResponsePartialFailure): Unit = {
@@ -193,7 +211,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
       case None            => Future.successful(None)
     }
 
-  private def handleBulkSuccess(transferType: TransferType, affinityData: AffinityData, totalTransfers: Int)(successResponse: SubmissionCreateResponseSuccess)
+  private def handleBulkSuccess(transferType: TransferType, affinityData: AffinityData, totalTransfers: Int, reliefs: Seq[Relief])(successResponse: SubmissionCreateResponseSuccess)
                                  (implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
     val (subscriptionId, affinityGroup, credentialId) = extractComponentsFrom(request)
     val submissionId = successResponse.submissionId
@@ -202,7 +220,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
     auditService.audit(AuditModel(SubmissionSuccess, subscriptionId, affinityGroup, credentialId, Some(submissionId), AuditType.fromTransferType(transferType)))
     saveAndReturnClient.deleteDraft(submissionId)
     sendBulkSubmissionDataToNRS(submissionId,successResponse.utrn)
-    sendSubmissionDataToAudit(transferType, affinityData, successResponse, totalTransfers)
+    sendSubmissionDataToAudit(transferType, affinityData, successResponse, reliefs, totalTransfers)
   }
 
   private def sendBulkSubmissionDataToNRS(submissionId: SubmissionId, utrn: String)(using request: StcDataRequest[?], hc: HeaderCarrier): Future[Unit] =
@@ -243,23 +261,8 @@ final class TransactionSubmissionServiceImpl @Inject()(
     transferType: TransferType,
     affinityData: AffinityData,
     successResponse: SubmissionCreateResponseSuccess,
+    reliefs: Seq[Relief],
     totalTransfers: Int = 1
-  )(implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
-    // The submission has already succeeded, so a failure to get the reliefs here only costs us the audit event.
-    reliefsService.getReliefs().onComplete {
-      case Success(reliefs) =>
-        sendSubmissionDataToAuditWith(transferType, affinityData, successResponse, totalTransfers, reliefs)
-      case Failure(e) =>
-        logger.warn(s"Could not audit the submission data for ${successResponse.submissionId}: the reliefs are unavailable", e)
-    }
-  }
-
-  private def sendSubmissionDataToAuditWith(
-    transferType: TransferType,
-    affinityData: AffinityData,
-    successResponse: SubmissionCreateResponseSuccess,
-    totalTransfers: Int,
-    reliefs: Seq[Relief]
   )(implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
     transferType match {
       case STF =>
