@@ -17,7 +17,7 @@
 package uk.gov.hmrc.securitiestransferchargefrontend.services.fileupload
 
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
-import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.{FileParseError, ParsedRow, ValidatedStcRow}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.{ParsedStcRow, FileParseError, ParsedRow, ValidatedStcRow}
 
 import javax.inject.{Inject, Singleton}
 import scala.annotation.tailrec
@@ -34,7 +34,8 @@ class StcRowValidationService @Inject()(
                       affinityKey: String,
                       journeyType: JourneyType,
                       maxErrorsAllowed: Int,
-                      maxRows: Int
+                      maxRows: Int,
+                      reliefNames: ReliefNames
                     ): Either[(FileParseError, Long), (Seq[ValidatedStcRow], Long)] = {
 
     implicit val columnIndex: ColumnIndexBuilder = new ColumnIndexBuilder(headers)
@@ -65,11 +66,11 @@ class StcRowValidationService @Inject()(
           val elapsedTime = startedProcessor.stop().processingTime
           Right(accumulated.reverse, elapsedTime)
         } else {
-          val parsedRow = mapper.map(rowStream.next())
+          val parsedRow = withOfficialReliefName(mapper.map(rowStream.next()), reliefNames)
 
           val errors =
             (stcBasicRowValidator.validate(parsedRow, template, affinityKey, journeyType) ++
-              stcConditionalRowValidator.validate(parsedRow, template, affinityKey, journeyType))
+              stcConditionalRowValidator.validate(parsedRow, template, affinityKey, journeyType, reliefNames))
                 .sortBy(_.columnIndex)
 
           val updatedErrorCount = blockingErrorCount + errors.count(_.blocking)
@@ -82,6 +83,15 @@ class StcRowValidationService @Inject()(
     }
   }
 }
+
+/** A relief name that matches the list of reliefs ignoring case and spaces is stored with its official name, so that
+  * the tax calculation and the submission, which match names exactly, find the same relief that validation did.
+  */
+private[fileupload] def withOfficialReliefName(row: ParsedStcRow, reliefNames: ReliefNames): ParsedStcRow =
+  row.whatReliefAreYouApplyingFor
+    .flatMap(reliefNames.officialName)
+    .filter(official => !row.whatReliefAreYouApplyingFor.contains(official))
+    .fold(row)(official => row.copy(whatReliefAreYouApplyingFor = Some(official)))
 
 case class Processor(startTime: Long = 0L, processingTime: Long = 0L) {
   def start(): Processor = copy(startTime = System.currentTimeMillis())

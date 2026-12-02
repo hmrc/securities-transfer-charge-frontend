@@ -16,6 +16,7 @@
 
 package services
 
+import base.stubs.StubReliefsService
 import base.{Fixtures, SpecBase}
 import clients.FakeEtmpSubmissionClient
 import org.mockito.Mockito.*
@@ -24,7 +25,7 @@ import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.must.Matchers
 import org.scalatestplus.mockito.MockitoSugar
-import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{Relief, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.{ReasonForPurchase, RoleAtPurchasingCompany}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.*
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.*
@@ -161,7 +162,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       val resp = successfulChargesResponseGen.sample.get
       val fakeClient = FakeEtmpSubmissionClient(resp)
       val service = new EtmpSubmissionServiceImpl(fakeClient)
-      val result = service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData)
+      val result = service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs)
         whenReady(result) { r =>
           r mustBe a[SubmissionCreateResponseSuccess]
         }
@@ -171,7 +172,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       val resp = mixedChargesResponseGen.sample.get
       val fakeClient = FakeEtmpSubmissionClient(resp)
       val service = new EtmpSubmissionServiceImpl(fakeClient)
-      val result = service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData)
+      val result = service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs)
       whenReady(result) { r =>
         r mustBe a[SubmissionCreateResponsePartialFailure]
       }
@@ -180,7 +181,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       val resp = failedChargesResponseGen.sample.get
       val fakeClient = FakeEtmpSubmissionClient(resp)
       val service = new EtmpSubmissionServiceImpl(fakeClient)
-      val result = service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData)
+      val result = service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs)
       whenReady(result) { r =>
         r mustBe SubmissionCreateResponseFailure
       }
@@ -190,7 +191,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       val resp = successfulChargesResponseGen.sample.get
       val fakeClient = FakeEtmpSubmissionClient(resp)
       val service = new EtmpSubmissionServiceImpl(fakeClient)
-      val result = service.submitSingleSh03(subscriptionId, mockUserAnswers, affinityData)
+      val result = service.submitSingleSh03(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs)
       whenReady(result) { r =>
         r mustBe a[SubmissionCreateResponseSuccess]
       }
@@ -200,7 +201,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       val resp = mixedChargesResponseGen.sample.get
       val fakeClient = FakeEtmpSubmissionClient(resp)
       val service = new EtmpSubmissionServiceImpl(fakeClient)
-      val result = service.submitSingleSh03(subscriptionId, mockUserAnswers, affinityData)
+      val result = service.submitSingleSh03(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs)
       whenReady(result) { r =>
         r mustBe a[SubmissionCreateResponsePartialFailure]
       }
@@ -210,7 +211,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       val resp = failedChargesResponseGen.sample.get
       val fakeClient = FakeEtmpSubmissionClient(resp)
       val service = new EtmpSubmissionServiceImpl(fakeClient)
-      val result = service.submitSingleSh03(subscriptionId, mockUserAnswers, affinityData)
+      val result = service.submitSingleSh03(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs)
       whenReady(result) { r =>
         r mustBe SubmissionCreateResponseFailure
       }
@@ -219,7 +220,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
     "getSubmissionDataStf should return Some with correct data when StfTransaction exists" in {
       val fakeClient = FakeEtmpSubmissionClient(successfulChargesResponseGen.sample.get)
       val service = new EtmpSubmissionServiceImpl(fakeClient)
-      val result = service.getSubmissionDataStf(mockUserAnswers, affinityData)
+      val result = service.getSubmissionDataStf(mockUserAnswers, affinityData, StubReliefsService.reliefs)
       
       result mustBe defined
       result.foreach { case (request, transaction) =>
@@ -237,7 +238,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       
       val fakeClient = FakeEtmpSubmissionClient(successfulChargesResponseGen.sample.get)
       val service = new EtmpSubmissionServiceImpl(fakeClient)
-      val result = service.getSubmissionDataStf(mockEmptyUserAnswers, affinityData)
+      val result = service.getSubmissionDataStf(mockEmptyUserAnswers, affinityData, StubReliefsService.reliefs)
       
       result mustBe None
     }
@@ -245,7 +246,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
     "getSubmissionDataSh03 should return Some with correct data when Sh03Transaction exists" in {
       val fakeClient = FakeEtmpSubmissionClient(successfulChargesResponseGen.sample.get)
       val service = new EtmpSubmissionServiceImpl(fakeClient)
-      val result = service.getSubmissionDataSh03(mockUserAnswers, affinityData)
+      val result = service.getSubmissionDataSh03(mockUserAnswers, affinityData, StubReliefsService.reliefs)
       
       result mustBe defined
       result.foreach { case (declaration, request) =>
@@ -264,7 +265,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       
       val fakeClient = FakeEtmpSubmissionClient(successfulChargesResponseGen.sample.get)
       val service = new EtmpSubmissionServiceImpl(fakeClient)
-      val result = service.getSubmissionDataSh03(mockEmptyUserAnswers, affinityData)
+      val result = service.getSubmissionDataSh03(mockEmptyUserAnswers, affinityData, StubReliefsService.reliefs)
       
       result mustBe None
     }
@@ -287,8 +288,9 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
 
     def declarationSentFor(userAnswers: UserAnswers): SingleTransferDeclaration = {
       val client = new CapturingEtmpSubmissionClient(successfulChargesResponseGen.sample.get)
+      // The fixture row claims "Group relief", so the list needs a relief with exactly that name.
       val service = new EtmpSubmissionServiceImpl(client)
-      service.submitBulkSH03(subscriptionId, Seq(Fixtures.testValidatedStcRow), userAnswers, affinityData).futureValue
+      service.submitBulkSH03(subscriptionId, Seq(Fixtures.testValidatedStcRow), userAnswers, affinityData, Seq(Relief("Group relief", 100))).futureValue
       client.payload.value.declaration
     }
 
@@ -336,4 +338,62 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       service.getTransaction(subscriptionId, "900459020010").failed.futureValue.getMessage mustBe "boom"
     }
   }
+
+  "relief percentage on submission" - {
+
+    val subscriptionId = SubscriptionId("XASTC0000123456")
+
+    class CapturingClient extends EtmpSubmissionClient {
+      var payload: Option[SubmissionBatchPayload] = None
+      def submitBatchTransfer(subscriptionId: SubscriptionId, submissionId: SubmissionId, payload: SubmissionBatchPayload)
+                             (implicit hc: HeaderCarrier): Future[StcTransactionCreateResponse] = {
+        this.payload = Some(payload)
+        Future.successful(successfulChargesResponseGen.sample.get)
+      }
+      def getTransaction(subscriptionId: SubscriptionId, utrn: String)(implicit hc: HeaderCarrier): Future[GetTransactionResult] =
+        Future.failed(new UnsupportedOperationException("getTransaction not stubbed"))
+    }
+
+    val claimingStf = stfTransaction.copy(applyingForRelief = true, whatReliefAreYouApplyingFor = Some("Charities Relief"))
+
+    def answersWith(transaction: StfTransaction): UserAnswers = {
+      val answers = mock[UserAnswers]
+      when(answers.get(StfTransaction)).thenReturn(Some(transaction))
+      when(answers.get(AgentReferencePage)).thenReturn(None)
+      when(answers.submissionId).thenReturn(submissionId)
+      answers
+    }
+
+    "submit the percentage from the list of reliefs" in {
+      val client  = new CapturingClient
+      val service = new EtmpSubmissionServiceImpl(client)
+
+      service.submitSingleStf(subscriptionId, answersWith(claimingStf), affinityData, Seq(Relief("Charities Relief", 50))).futureValue
+
+      client.payload.value.transfers.head.transactionDetails.reliefPercentage mustBe Some(50)
+    }
+
+    "not submit, and fail, when the claimed relief is not in the list of reliefs" in {
+      val client  = new CapturingClient
+      val service = new EtmpSubmissionServiceImpl(client)
+
+      service.submitSingleStf(subscriptionId, answersWith(claimingStf), affinityData, Seq(Relief("Another Relief", 50)))
+        .futureValue mustBe SubmissionCreateResponseFailure
+
+      client.payload mustBe None
+    }
+
+    "submit a claimed relief's percentage for a bulk STF submission" in {
+      val client  = new CapturingClient
+      val service = new EtmpSubmissionServiceImpl(client)
+      val parsed  = Fixtures.testValidatedStcRow.parsedRow
+      val row     = Fixtures.testValidatedStcRow.copy(parsedRow = parsed.copy(
+        applyingForRelief = Some(true), whatReliefAreYouApplyingFor = Some("Charities Relief")))
+
+      service.submitBulkStf(subscriptionId, Seq(row), emptyUserAnswers, affinityData, Seq(Relief("Charities Relief", 50))).futureValue
+
+      client.payload.value.transfers.head.transactionDetails.reliefPercentage mustBe Some(50)
+    }
+  }
+
 }
