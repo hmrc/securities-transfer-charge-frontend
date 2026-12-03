@@ -509,6 +509,7 @@ GET        /submission-details/:submissionId/transfer-$transferNumber<[0-9]+>/pa
 
 GET        /draft-submission/:submissionId                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DraftController.onPageLoad(submissionId: String)
 GET        /draft-submission/delete/:submissionId                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DraftController.onDeleteDraft(submissionId: String)
+POST       /draft-submission/delete/:submissionId                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DraftController.onSubmitDeleteDraft(submissionId: String)
 
 # Payment Journey Routes
 GET        /dashboard/submissions/:submissionId/pay                                                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.pay.PaymentController.startPayment(submissionId: String)

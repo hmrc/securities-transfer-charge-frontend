@@ -1410,6 +1410,8 @@ submissions.overdue.panel.heading = Overdue
 submissions.recentSubmissions.body = Displaying submissions from the last 18 months.
 submissions.noRecentSubmissions = You have no submissions from the last 18 months.
 submissions.noDraftSubmissions = You have no draft submissions.
+submissions.draftDeleted.banner.title = Success
+submissions.draftDeleted.banner.heading = Draft submission {0} has been deleted.
 submissions.noReadyToPaySubmissions = You have no ready to pay submissions.
 submissions.noOverdueSubmissions = You have no overdue submissions.
 
@@ -1509,6 +1511,11 @@ draft.fileDetails.heading = File details
 draft.continueSubmission = Continue submission
 draft.deleteDraft = Delete draft
 draft.title = Draft of submission {0}
+deleteDraft.title = Are you sure you want to delete this draft?
+deleteDraft.heading = Are you sure you want to delete this draft?
+deleteDraft.p1 = Submission {0} will be permanently deleted. You cannot undo this.
+deleteDraft.yes = Yes, delete draft
+deleteDraft.no = No, keep draft
 draft.fileDetails.fileName.key = File name
 draft.fileDetails.fileName.value = No file uploaded
 

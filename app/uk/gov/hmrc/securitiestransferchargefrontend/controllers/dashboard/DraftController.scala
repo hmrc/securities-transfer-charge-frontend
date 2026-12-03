@@ -29,7 +29,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.domain.{SubmissionId, UserId
 import uk.gov.hmrc.securitiestransferchargefrontend.handlers.ErrorHandler
 import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.DraftViewModel
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.DraftView
+import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.{DeleteDraftView, DraftView}
 
 import java.time.Clock
 import javax.inject.{Inject, Named}
@@ -41,6 +41,7 @@ class DraftController @Inject()(
                                  saveAndReturnClient: SaveAndReturnClient,
                                  val controllerComponents: MessagesControllerComponents,
                                  view: DraftView,
+                                 deleteDraftView: DeleteDraftView,
                                  clock: Clock,
                                  appConfig: FrontendAppConfig,
                                  errorHandler: ErrorHandler
@@ -53,13 +54,21 @@ class DraftController @Inject()(
     }
   }
 
-  def onDeleteDraft(submissionId: String): Action[AnyContent] = auth.async {
-    implicit request =>
-      withOwnDraft(SubmissionId(submissionId)) { _ =>
-        Future.successful(Ok("success"))
-      }
+  def onDeleteDraft(submissionId: String): Action[AnyContent] = auth.async { implicit request =>
+    withOwnDraft(SubmissionId(submissionId)) { userAnswers =>
+      Future.successful(Ok(deleteDraftView(userAnswers.submissionId.value)))
+    }
   }
-  
+
+  def onSubmitDeleteDraft(submissionId: String): Action[AnyContent] = auth.async { implicit request =>
+    withOwnDraft(SubmissionId(submissionId)) { userAnswers =>
+      saveAndReturnClient.deleteDraft(userAnswers.submissionId).map { _ =>
+        Redirect(routes.SubmissionsController.onPageLoad())
+          .flashing(DraftController.DeletedDraftFlashKey -> userAnswers.submissionId.value)
+      }
+    }
+  }
+
   private def withOwnDraft(submissionId: SubmissionId)(block: UserAnswers => Future[Result])(implicit request: StcAuthorisedRequest[AnyContent]): Future[Result] =
     saveAndReturnClient.retrieve(submissionId)
       .flatMap(userAnswers => if (ownsDraft(userAnswers)) block(userAnswers) else notFound)
@@ -75,3 +84,6 @@ class DraftController @Inject()(
     }
 }
 
+object DraftController {
+  val DeletedDraftFlashKey: String = "deletedDraftSubmissionId"
+}

@@ -26,7 +26,7 @@ import play.api.inject
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.{DraftController, routes}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubscriptionId, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.pagination.PaginationModel
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionSummary
@@ -95,6 +95,47 @@ class SubmissionsControllerSpec extends SpecBase with MockitoSugar {
         status(result) mustEqual OK
 
         contentAsString(result) mustEqual view(submissionsViewModel)(request, messages(application)).toString
+      }
+    }
+
+    "must show the draft deleted banner when the flash contains a deleted draft ID" in {
+
+      mockServiceCalls()
+
+      val application =
+        applicationBuilder(userAnswers = Some(emptyUserAnswers))
+          .overrides(inject.bind[DashboardService].toInstance(mockDashboardService))
+          .build()
+
+      running(application) {
+
+        val request = FakeRequest(GET, submissionsRoute)
+          .withFlash(DraftController.DeletedDraftFlashKey -> "STT-554345789")
+
+        val result = route(application, request).value
+
+        status(result) mustEqual OK
+        contentAsString(result) must include("Draft submission STT-554345789 has been deleted.")
+      }
+    }
+
+    "must not show the draft deleted banner when the flash is empty" in {
+
+      mockServiceCalls()
+
+      val application =
+        applicationBuilder(userAnswers = Some(emptyUserAnswers))
+          .overrides(inject.bind[DashboardService].toInstance(mockDashboardService))
+          .build()
+
+      running(application) {
+
+        val request = FakeRequest(GET, submissionsRoute)
+
+        val result = route(application, request).value
+
+        status(result) mustEqual OK
+        contentAsString(result) must not include "govuk-notification-banner"
       }
     }
   }

@@ -27,11 +27,11 @@ import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.http.UpstreamErrorResponse
 import uk.gov.hmrc.securitiestransferchargefrontend.clients.SaveAndReturnClient
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.{DraftController, routes}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.SH03
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.DraftViewModel
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.DraftView
+import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.{DeleteDraftView, DraftView}
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.Future
@@ -207,7 +207,7 @@ class DraftControllerSpec extends SpecBase {
 
     "onDeleteDraft" - {
 
-      "must return OK and not delete the draft" in {
+      "must return OK and the delete draft view without deleting the draft" in {
 
         val mockSaveAndReturnClient = mock[SaveAndReturnClient]
 
@@ -219,11 +219,105 @@ class DraftControllerSpec extends SpecBase {
         running(application) {
           val request = FakeRequest(GET, routes.DraftController.onDeleteDraft(testSubmissionId.value).url)
 
+          val view = application.injector.instanceOf[DeleteDraftView]
+
           val result = route(application, request).value
 
           status(result) mustEqual OK
-          contentAsString(result) mustEqual "success"
+          contentAsString(result) mustEqual view(testSubmissionId.value)(request, messages(application)).toString
           verify(mockSaveAndReturnClient, never()).deleteDraft(any())(any())
+        }
+      }
+
+      "must return NOT_FOUND when the draft has been deleted or has expired" in {
+
+        val mockSaveAndReturnClient = mock[SaveAndReturnClient]
+
+        when(mockSaveAndReturnClient.retrieve(any())(any()))
+          .thenReturn(Future.failed(draftNotFound))
+
+        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient).build()
+
+        running(application) {
+          val request = FakeRequest(GET, routes.DraftController.onDeleteDraft(testSubmissionId.value).url)
+
+          val result = route(application, request).value
+
+          status(result) mustEqual NOT_FOUND
+        }
+      }
+
+      "must return NOT_FOUND when the draft belongs to another group" in {
+
+        val mockSaveAndReturnClient = mock[SaveAndReturnClient]
+
+        when(mockSaveAndReturnClient.retrieve(eqTo(testSubmissionId))(any()))
+          .thenReturn(Future.successful(otherGroupsDraft))
+
+        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient).build()
+
+        running(application) {
+          val request = FakeRequest(GET, routes.DraftController.onDeleteDraft(testSubmissionId.value).url)
+
+          val result = route(application, request).value
+
+          status(result) mustEqual NOT_FOUND
+        }
+      }
+    }
+
+    "onSubmitDeleteDraft" - {
+
+      Seq(
+        "an individual" -> AffinityGroup.Individual,
+        "an organisation" -> AffinityGroup.Organisation,
+        "an agent" -> AffinityGroup.Agent
+      ).foreach { case (userType, affinityGroup) =>
+
+        s"must delete the draft and redirect to the submissions page with the deleted submission ID in the flash for $userType" in {
+
+          val mockSaveAndReturnClient = mock[SaveAndReturnClient]
+
+          when(mockSaveAndReturnClient.retrieve(eqTo(testSubmissionId))(any()))
+            .thenReturn(Future.successful(draftAnswers))
+          when(mockSaveAndReturnClient.deleteDraft(eqTo(testSubmissionId))(any()))
+            .thenReturn(Future.unit)
+
+          val application = applicationBuilder(
+            saveAndReturnClient = mockSaveAndReturnClient,
+            affinityGroup = affinityGroup
+          ).build()
+
+          running(application) {
+            val request = FakeRequest(POST, routes.DraftController.onSubmitDeleteDraft(testSubmissionId.value).url)
+
+            val result = route(application, request).value
+
+            status(result) mustEqual SEE_OTHER
+            redirectLocation(result).value mustEqual routes.SubmissionsController.onPageLoad().url
+            flash(result).get(DraftController.DeletedDraftFlashKey).value mustEqual testSubmissionId.value
+            verify(mockSaveAndReturnClient).deleteDraft(eqTo(testSubmissionId))(any())
+          }
+        }
+      }
+
+      "must fail and not set the flash when the draft cannot be deleted" in {
+
+        val mockSaveAndReturnClient = mock[SaveAndReturnClient]
+
+        when(mockSaveAndReturnClient.retrieve(eqTo(testSubmissionId))(any()))
+          .thenReturn(Future.successful(draftAnswers))
+        when(mockSaveAndReturnClient.deleteDraft(eqTo(testSubmissionId))(any()))
+          .thenReturn(Future.failed(UpstreamErrorResponse("delete failed", INTERNAL_SERVER_ERROR)))
+
+        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient).build()
+
+        running(application) {
+          val request = FakeRequest(POST, routes.DraftController.onSubmitDeleteDraft(testSubmissionId.value).url)
+
+          val result = route(application, request).value
+
+          result.failed.futureValue mustBe an[UpstreamErrorResponse]
         }
       }
 
@@ -237,7 +331,7 @@ class DraftControllerSpec extends SpecBase {
         val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient).build()
 
         running(application) {
-          val request = FakeRequest(GET, routes.DraftController.onDeleteDraft(testSubmissionId.value).url)
+          val request = FakeRequest(POST, routes.DraftController.onSubmitDeleteDraft(testSubmissionId.value).url)
 
           val result = route(application, request).value
 
@@ -256,7 +350,7 @@ class DraftControllerSpec extends SpecBase {
         val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient).build()
 
         running(application) {
-          val request = FakeRequest(GET, routes.DraftController.onDeleteDraft(testSubmissionId.value).url)
+          val request = FakeRequest(POST, routes.DraftController.onSubmitDeleteDraft(testSubmissionId.value).url)
 
           val result = route(application, request).value
 
@@ -277,7 +371,7 @@ class DraftControllerSpec extends SpecBase {
           .build()
 
         running(application) {
-          val request = FakeRequest(GET, routes.DraftController.onDeleteDraft(testSubmissionId.value).url)
+          val request = FakeRequest(POST, routes.DraftController.onSubmitDeleteDraft(testSubmissionId.value).url)
 
           val result = route(application, request).value
 

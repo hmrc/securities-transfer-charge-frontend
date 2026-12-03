@@ -1,0 +1,52 @@
+@*
+ * Copyright 2026 HM Revenue & Customs
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *@
+
+@import uk.gov.hmrc.securitiestransferchargefrontend.views.html.templates
+@import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
+
+@this(
+    layout: templates.Layout,
+    formHelper: FormWithCSRF
+)
+
+@(submissionId: String)(implicit request: Request[_], messages: Messages)
+
+@layout(
+    pageTitle = s"${messages("deleteDraft.title")} - ${messages("reportAndPay.title")} - ${messages("site.govuk")}",
+    backLinkUrl = Some(routes.DraftController.onPageLoad(submissionId).url)
+) {
+
+    <div class="govuk-panel govuk-panel--interruption">
+        <h1 class="govuk-panel__title">@messages("deleteDraft.heading")</h1>
+
+        <div class="govuk-panel__body">
+            <p class="govuk-body">@messages("deleteDraft.p1", submissionId)</p>
+        </div>
+
+        <div class="govuk-panel__actions">
+            @formHelper(action = routes.DraftController.onSubmitDeleteDraft(submissionId)) {
+                <div class="govuk-button-group">
+                    <button type="submit" class="govuk-button govuk-button--inverse" data-module="govuk-button" id="delete-draft">
+                        @messages("deleteDraft.yes")
+                    </button>
+                    <a class="govuk-link govuk-link--inverse" href="@routes.DraftController.onPageLoad(submissionId).url" id="keep-draft">
+                        @messages("deleteDraft.no")
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
+}

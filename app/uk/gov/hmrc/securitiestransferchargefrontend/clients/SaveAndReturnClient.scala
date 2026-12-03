@@ -22,7 +22,7 @@ import play.api.libs.json.*
 import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
 import uk.gov.hmrc.http.HttpReads.Implicits.*
 import uk.gov.hmrc.http.client.HttpClientV2
-import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse, StringContextOps}
+import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse, StringContextOps, UpstreamErrorResponse}
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
 import uk.gov.hmrc.securitiestransferchargefrontend.config.SaveAndReturnRetrievalType.{UserAndGroup, UserOnly}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId, UserId}
@@ -105,7 +105,15 @@ class SaveAndReturnClientImpl @Inject(
     http
       .delete(url"$userAnswersPath/${submissionId.value}")
       .execute[HttpResponse]
-      .map(_ => ())
+      .map {
+        case response if response.status == NO_CONTENT => ()
+        case otherResponse =>
+          throw UpstreamErrorResponse(s"Failed to delete draft. Status: ${otherResponse.status}", otherResponse.status)
+      }
+      .andThen {
+        case Failure(e) =>
+          logger.error(s"Failed to delete draft for submissionId=$submissionId", e)
+      }
 
   override def getDraftSummaries(userId: UserId, groupIdentifier: GroupIdentifier)(implicit headerCarrier: HeaderCarrier): Future[List[UserAnswersSummary]] = {
     config.saveAndReturnRetrieval match {
