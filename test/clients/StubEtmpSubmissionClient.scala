@@ -28,7 +28,6 @@ class StubEtmpSubmissionClient extends EtmpSubmissionClient:
     Future.successful(
       StcTransactionCreateProcessed(
         StcTransactionCreateProcessedBody(
-          processingDate = "2026-09-08",
           charges =  List[StcCharge](
             StcChargeSuccess(
               recordId = 1,

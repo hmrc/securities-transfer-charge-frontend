@@ -24,7 +24,6 @@ final case class StcTransactionCreateProcessed(success: StcTransactionCreateProc
   extends StcTransactionCreateResponse
 
 final case class StcTransactionCreateProcessedBody(
-  processingDate: String,
   charges: List[StcCharge]
 )
 

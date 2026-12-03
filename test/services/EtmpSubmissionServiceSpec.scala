@@ -137,7 +137,6 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
     charges <- successfulChargesGen
   } yield StcTransactionCreateProcessed(
     success = StcTransactionCreateProcessedBody(
-      processingDate = "2026-09-01",
       charges = charges
     ))
 
@@ -145,7 +144,6 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
     charges <- mixedChargesGen
   } yield StcTransactionCreateProcessed(
     success = StcTransactionCreateProcessedBody(
-      processingDate = "2026-09-01",
       charges = charges
     ))
 
@@ -153,7 +151,6 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
     charges <- failureChargesGen
   } yield StcTransactionCreateProcessed(
     success = StcTransactionCreateProcessedBody(
-      processingDate = "2026-09-01",
       charges = charges
     ))
 
@@ -320,7 +317,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
 
     "return what the client returns" in {
       val fakeClient = new FakeEtmpSubmissionClient(
-        StcTransactionCreateProcessed(StcTransactionCreateProcessedBody("2026-03-31", Nil)),
+        StcTransactionCreateProcessed(StcTransactionCreateProcessedBody(Nil)),
         scala.concurrent.Future.successful(GetTransactionResult.StcIdNotFound)
       )
       val service = new EtmpSubmissionServiceImpl(fakeClient)
@@ -330,7 +327,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
 
     "propagate client failures" in {
       val fakeClient = new FakeEtmpSubmissionClient(
-        StcTransactionCreateProcessed(StcTransactionCreateProcessedBody("2026-03-31", Nil)),
+        StcTransactionCreateProcessed(StcTransactionCreateProcessedBody(Nil)),
         scala.concurrent.Future.failed(new RuntimeException("boom"))
       )
       val service = new EtmpSubmissionServiceImpl(fakeClient)
