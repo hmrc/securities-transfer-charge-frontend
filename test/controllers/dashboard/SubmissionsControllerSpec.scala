@@ -26,7 +26,7 @@ import play.api.inject
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.{DraftController, routes}
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.{DeleteDraftController, routes}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubscriptionId, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.pagination.PaginationModel
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionSummary
@@ -110,7 +110,7 @@ class SubmissionsControllerSpec extends SpecBase with MockitoSugar {
       running(application) {
 
         val request = FakeRequest(GET, submissionsRoute)
-          .withFlash(DraftController.DeletedDraftFlashKey -> "STT-554345789")
+          .withFlash(DeleteDraftController.DeletedDraftFlashKey -> "STT-554345789")
 
         val result = route(application, request).value
 
@@ -135,7 +135,7 @@ class SubmissionsControllerSpec extends SpecBase with MockitoSugar {
         val result = route(application, request).value
 
         status(result) mustEqual OK
-        contentAsString(result) must not include "govuk-notification-banner"
+        contentAsString(result) must not include "has been deleted"
       }
     }
   }

@@ -76,7 +76,7 @@ class SubmissionsController @Inject()(
         paginationModel = paginationModel
       )
 
-      Ok(view(viewModel, request.flash.get(DraftController.DeletedDraftFlashKey)))
+      Ok(view(viewModel, request.flash.get(DeleteDraftController.DeletedDraftFlashKey)))
     }
   }
 }

@@ -17,19 +17,15 @@
 package uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard
 
 import play.api.i18n.{I18nSupport, MessagesApi}
-import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Result}
-import uk.gov.hmrc.http.UpstreamErrorResponse
+import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.clients.SaveAndReturnClient
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
-import uk.gov.hmrc.securitiestransferchargefrontend.config.SaveAndReturnRetrievalType.{UserAndGroup, UserOnly}
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcAuthorisedRequest
-import uk.gov.hmrc.securitiestransferchargefrontend.domain.{SubmissionId, UserId}
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
 import uk.gov.hmrc.securitiestransferchargefrontend.handlers.ErrorHandler
-import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.DraftViewModel
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.{DeleteDraftView, DraftView}
+import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.DraftView
 
 import java.time.Clock
 import javax.inject.{Inject, Named}
@@ -38,14 +34,13 @@ import scala.concurrent.{ExecutionContext, Future}
 class DraftController @Inject()(
                                  override val messagesApi: MessagesApi,
                                  @Named("any") auth: StcAuthEnrolledAction,
-                                 saveAndReturnClient: SaveAndReturnClient,
+                                 protected val saveAndReturnClient: SaveAndReturnClient,
                                  val controllerComponents: MessagesControllerComponents,
                                  view: DraftView,
-                                 deleteDraftView: DeleteDraftView,
                                  clock: Clock,
-                                 appConfig: FrontendAppConfig,
-                                 errorHandler: ErrorHandler
-                               )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
+                                 protected val appConfig: FrontendAppConfig,
+                                 protected val errorHandler: ErrorHandler
+                               )(implicit protected val ec: ExecutionContext) extends FrontendBaseController with I18nSupport with DraftOwnership {
 
   def onPageLoad(submissionId: String): Action[AnyContent] = auth.async { implicit request =>
     withOwnDraft(SubmissionId(submissionId)) { userAnswers =>
@@ -53,37 +48,4 @@ class DraftController @Inject()(
       Future.successful(Ok(view(model)))
     }
   }
-
-  def onDeleteDraft(submissionId: String): Action[AnyContent] = auth.async { implicit request =>
-    withOwnDraft(SubmissionId(submissionId)) { userAnswers =>
-      Future.successful(Ok(deleteDraftView(userAnswers.submissionId.value)))
-    }
-  }
-
-  def onSubmitDeleteDraft(submissionId: String): Action[AnyContent] = auth.async { implicit request =>
-    withOwnDraft(SubmissionId(submissionId)) { userAnswers =>
-      saveAndReturnClient.deleteDraft(userAnswers.submissionId).map { _ =>
-        Redirect(routes.SubmissionsController.onPageLoad())
-          .flashing(DraftController.DeletedDraftFlashKey -> userAnswers.submissionId.value)
-      }
-    }
-  }
-
-  private def withOwnDraft(submissionId: SubmissionId)(block: UserAnswers => Future[Result])(implicit request: StcAuthorisedRequest[AnyContent]): Future[Result] =
-    saveAndReturnClient.retrieve(submissionId)
-      .flatMap(userAnswers => if (ownsDraft(userAnswers)) block(userAnswers) else notFound)
-      .recoverWith { case UpstreamErrorResponse.WithStatusCode(NOT_FOUND) => notFound }
-
-  private def notFound(implicit request: StcAuthorisedRequest[AnyContent]): Future[Result] =
-    errorHandler.notFoundTemplate.map(NotFound(_))
-
-  private def ownsDraft(userAnswers: UserAnswers)(implicit request: StcAuthorisedRequest[AnyContent]): Boolean =
-    appConfig.saveAndReturnRetrieval match {
-      case UserOnly     => userAnswers.userId.value == request.internalId
-      case UserAndGroup => userAnswers.groupIdentifier.value == request.groupIdentifier
-    }
-}
-
-object DraftController {
-  val DeletedDraftFlashKey: String = "deletedDraftSubmissionId"
 }

@@ -66,11 +66,12 @@ class DeleteDraftViewSpec extends ViewBaseSpec {
     "must have a 'Yes, delete draft' button that posts to the delete endpoint" in {
       val form = doc.select("form")
       form.attr("method").toUpperCase mustEqual "POST"
-      form.attr("action") mustEqual routes.DraftController.onSubmitDeleteDraft(draftId).url
+      form.attr("action") mustEqual routes.DeleteDraftController.onSubmit(draftId).url
 
       val button = doc.select("button#delete-draft")
       button.text() mustEqual "Yes, delete draft"
       button.hasClass("govuk-button--inverse") mustBe true
+      button.attr("data-prevent-double-click") mustEqual "true"
     }
 
     "must have a 'No, keep draft' link back to the draft details page" in {

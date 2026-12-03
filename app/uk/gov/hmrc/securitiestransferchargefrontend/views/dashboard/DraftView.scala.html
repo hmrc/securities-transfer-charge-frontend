@@ -73,7 +73,7 @@
     @govukButton(
         Button(
             content = Text(messages("draft.deleteDraft")),
-            href = Some(dashboardRoutes.DraftController.onDeleteDraft(draft.submissionId).url)
+            href = Some(dashboardRoutes.DeleteDraftController.onPageLoad(draft.submissionId).url)
         ).asSecondaryButton()
     )
     </div>
