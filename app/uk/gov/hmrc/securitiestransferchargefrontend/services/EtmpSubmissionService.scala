@@ -127,6 +127,7 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
 
   private val toSubmissionCreateResponse: UserAnswers => StcTransactionCreateResponse => SubmissionCreateResponse = userAnswers => {
     case StcTransactionCreateProcessed(body) => toSubmissionCreateResponseSuccess(userAnswers, body)
+    case _: StcTransactionCreateBusinessError => SubmissionCreateResponseValidationFailure
     case _                                   => SubmissionCreateResponseFailure
   }
 

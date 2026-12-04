@@ -1557,3 +1557,11 @@ agent.transferDetails.sh03.minimumAmountPaid = Minimum amount paid for the share
 
 paidCharges.title = Paid charges
 paidCharges.heading = Paid charges
+
+submissionProcessingError.title = Your submission was not processed
+submissionProcessingError.heading = Your submission was not processed
+submissionProcessingError.notProcessed = Submission {0} was not processed correctly, your transfer has not been reported to HMRC.
+submissionProcessingError.systemFailure.draft = Your submission is saved as a draft, you will need to submit it again.
+submissionProcessingError.validationFailure.draft = Your submission is saved as a draft. Contact HMRC to submit it again.
+submissionProcessingError.continueSubmission = Continue submission
+submissionProcessingError.goToDraft = Go to draft

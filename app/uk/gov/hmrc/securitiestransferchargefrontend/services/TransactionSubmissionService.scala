@@ -39,9 +39,12 @@ import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.control.NonFatal
 
+enum SingleSubmissionOutcome:
+  case Submitted, SystemFailure, ValidationFailure
+
 trait TransactionSubmissionService:
-  def submitSingleStf(implicit request: StcDataRequest[?]): Future[Boolean]
-  def submitSingleSh03(implicit request: StcDataRequest[?]): Future[Boolean]
+  def submitSingleStf(implicit request: StcDataRequest[?]): Future[SingleSubmissionOutcome]
+  def submitSingleSh03(implicit request: StcDataRequest[?]): Future[SingleSubmissionOutcome]
   def submitBulkStf(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean]
   def submitBulkSh03(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean]
 
@@ -61,13 +64,13 @@ final class TransactionSubmissionServiceImpl @Inject()(
   implicit ec                   : ExecutionContext
 ) extends TransactionSubmissionService with Logging {
 
-  override def submitSingleStf(using request: StcDataRequest[?]): Future[Boolean] =
+  override def submitSingleStf(using request: StcDataRequest[?]): Future[SingleSubmissionOutcome] =
     submitSingle(STF)
 
-  override def submitSingleSh03(using request: StcDataRequest[?]): Future[Boolean] =
+  override def submitSingleSh03(using request: StcDataRequest[?]): Future[SingleSubmissionOutcome] =
     submitSingle(SH03)
 
-  private def submitSingle(transferType: TransferType)(using request: StcDataRequest[?]): Future[Boolean] = {
+  private def submitSingle(transferType: TransferType)(using request: StcDataRequest[?]): Future[SingleSubmissionOutcome] = {
     implicit val hc: HeaderCarrier = headerCarrierCreator.create(request)
     val submissionId = request.userAnswers.submissionId
     val submit = submitFunctionFor(transferType)
@@ -81,7 +84,10 @@ final class TransactionSubmissionServiceImpl @Inject()(
           request.userAnswers,
           affinityData,
           reliefs
-        )
+        ).recover { case NonFatal(e) =>
+          logger.warn(s"Submitting ${transferType.toString} $submissionId to ETMP failed", e)
+          SubmissionCreateResponseFailure
+        }
       }
 
       _ = response.fold(
@@ -89,7 +95,11 @@ final class TransactionSubmissionServiceImpl @Inject()(
         onPartialFailure = handleSinglePartialFailure(transferType),
         onFailure        = handleSingleFailure(transferType, submissionId)
       )
-    } yield response.isSuccessful
+    } yield response match {
+      case r if r.isSuccessful                       => SingleSubmissionOutcome.Submitted
+      case SubmissionCreateResponseValidationFailure => SingleSubmissionOutcome.ValidationFailure
+      case _                                         => SingleSubmissionOutcome.SystemFailure
+    }
   }
 
   override def submitBulkStf(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean] = {
