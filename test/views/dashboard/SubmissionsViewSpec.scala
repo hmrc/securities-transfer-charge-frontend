@@ -39,8 +39,8 @@ class SubmissionsViewSpec extends ViewBaseSpec {
   private val viewInstance = app.injector.instanceOf[SubmissionsView]
 
 
-  def view(submissions: SubmissionsViewModel): Document = Jsoup.parse(
-    viewInstance(submissions)(fakeRequest, messages).body
+  def view(submissions: SubmissionsViewModel, deletedDraftId: Option[String] = None): Document = Jsoup.parse(
+    viewInstance(submissions, deletedDraftId)(fakeRequest, messages).body
   )
 
   // Helper method to build SubmissionsViewModel with sensible defaults
@@ -592,5 +592,33 @@ class SubmissionsViewSpec extends ViewBaseSpec {
         cells.get(1).text() mustBe reference
       }
     }
+
+  "when a draft has just been deleted" - {
+
+    val doc = view(buildViewModel(), deletedDraftId = Some("STT-554345789"))
+    val banner = doc.select(".govuk-notification-banner")
+
+    "display a success notification banner" in {
+      banner.size() mustBe 1
+      banner.hasClass("govuk-notification-banner--success") mustBe true
+      banner.attr("role") mustBe "alert"
+    }
+
+    "display the correct banner title and heading" in {
+      banner.select(".govuk-notification-banner__title").text() mustBe "Success"
+      banner.select(".govuk-notification-banner__heading").text() mustBe "Draft submission STT-554345789 has been deleted."
+    }
+
+    "keep the Recent submissions tab selected" in {
+      doc.select(".govuk-tabs__list-item--selected a").attr("href") mustBe s"#${SubmissionTabIds.Recent}"
+    }
+  }
+
+  "when no draft has been deleted" - {
+
+    "not display a notification banner" in {
+      view(buildViewModel()).select(".govuk-notification-banner").size() mustBe 0
+    }
+  }
   }
 }

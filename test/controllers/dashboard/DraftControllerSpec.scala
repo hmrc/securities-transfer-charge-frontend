@@ -19,7 +19,7 @@ package controllers.dashboard
 import base.SpecBase
 import base.Fixtures.*
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
-import org.mockito.Mockito.{never, verify, when}
+import org.mockito.Mockito.when
 import org.scalatestplus.mockito.MockitoSugar.mock
 import play.api.inject.bind
 import play.api.test.FakeRequest
@@ -201,88 +201,6 @@ class DraftControllerSpec extends SpecBase {
           val result = route(application, request).value
 
           result.failed.futureValue mustBe an[UpstreamErrorResponse]
-        }
-      }
-    }
-
-    "onDeleteDraft" - {
-
-      "must return OK and not delete the draft" in {
-
-        val mockSaveAndReturnClient = mock[SaveAndReturnClient]
-
-        when(mockSaveAndReturnClient.retrieve(eqTo(testSubmissionId))(any()))
-          .thenReturn(Future.successful(draftAnswers))
-
-        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient).build()
-
-        running(application) {
-          val request = FakeRequest(GET, routes.DraftController.onDeleteDraft(testSubmissionId.value).url)
-
-          val result = route(application, request).value
-
-          status(result) mustEqual OK
-          contentAsString(result) mustEqual "success"
-          verify(mockSaveAndReturnClient, never()).deleteDraft(any())(any())
-        }
-      }
-
-      "must return NOT_FOUND and not delete when the draft has been deleted or has expired" in {
-
-        val mockSaveAndReturnClient = mock[SaveAndReturnClient]
-
-        when(mockSaveAndReturnClient.retrieve(any())(any()))
-          .thenReturn(Future.failed(draftNotFound))
-
-        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient).build()
-
-        running(application) {
-          val request = FakeRequest(GET, routes.DraftController.onDeleteDraft(testSubmissionId.value).url)
-
-          val result = route(application, request).value
-
-          status(result) mustEqual NOT_FOUND
-          verify(mockSaveAndReturnClient, never()).deleteDraft(any())(any())
-        }
-      }
-
-      "must return NOT_FOUND and not delete a draft that belongs to another group" in {
-
-        val mockSaveAndReturnClient = mock[SaveAndReturnClient]
-
-        when(mockSaveAndReturnClient.retrieve(eqTo(testSubmissionId))(any()))
-          .thenReturn(Future.successful(otherGroupsDraft))
-
-        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient).build()
-
-        running(application) {
-          val request = FakeRequest(GET, routes.DraftController.onDeleteDraft(testSubmissionId.value).url)
-
-          val result = route(application, request).value
-
-          status(result) mustEqual NOT_FOUND
-          verify(mockSaveAndReturnClient, never()).deleteDraft(any())(any())
-        }
-      }
-
-      "must return NOT_FOUND and not delete another user's draft when drafts are per user" in {
-
-        val mockSaveAndReturnClient = mock[SaveAndReturnClient]
-
-        when(mockSaveAndReturnClient.retrieve(eqTo(testSubmissionId))(any()))
-          .thenReturn(Future.successful(sameGroupOtherUsersDraft))
-
-        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient)
-          .configure(userIdOnly -> true)
-          .build()
-
-        running(application) {
-          val request = FakeRequest(GET, routes.DraftController.onDeleteDraft(testSubmissionId.value).url)
-
-          val result = route(application, request).value
-
-          status(result) mustEqual NOT_FOUND
-          verify(mockSaveAndReturnClient, never()).deleteDraft(any())(any())
         }
       }
     }

@@ -161,7 +161,7 @@ class DraftViewSpec extends ViewBaseSpec {
 
     "have a secondary delete draft button linking to the correct destination" in {
       buttons.get(1).text() mustBe expected.deleteDraft
-      buttons.get(1).attr("href") mustBe routes.DraftController.onDeleteDraft(model.submissionId).url
+      buttons.get(1).attr("href") mustBe routes.DeleteDraftController.onPageLoad(model.submissionId).url
       buttons.get(1).hasClass("govuk-button--secondary") mustBe true
     }
   }
