@@ -31,21 +31,20 @@ class StubReliefsService(reliefs: Seq[Relief] = StubReliefsService.reliefs) exte
 object StubReliefsService {
   // The reliefs the frontend used before they came from the submissions service.
   val reliefs: Seq[Relief] = Seq(
-    "Charities Relief",
-    "Demutualisation of Insurance Companies",
-    "Financial Institutions in Resolution Exemption",
     "Group Relief",
-    "Growth Market Exemption",
-    "Hybrid Capital Instruments",
-    "Intermediary Relief",
-    "Insolvency/Bankruptcy Relief",
-    "Maintenance Funds for Historic Buildings",
-    "PISCES",
-    "Qualifying Asset Holding Companies Relief",
-    "Reconstruction & Acquisition Relief",
-    "Share Incentive Plans",
-    "Stock borrowing and repurchase arrangements",
-    "UK Listing Relief"
+    "Maintenance Funds for Historic Buildings exemption",
+    "Transfers to Charities etc exemption",
+    "Stock loans and repos exemption",
+    "Intermediaries Relief",
+    "Resolution of Financial Institutions Exemption",
+    "Recognised Growth Markets Exemption",
+    "Hybrid Capital Instruments exemption",
+    "New UK Listings Exemption",
+    "Demergers Exemption",
+    "Insertion of new holding company exemption",
+    "Stock loans and repos: return prevented by insolvency exemption",
+    "PISCES exemption",
+    "Qualifying Asset Holding Companies Relief"
   ).map(Relief(_, 100))
 
   // In the form the upload validator expects: see ReliefNames.from.
