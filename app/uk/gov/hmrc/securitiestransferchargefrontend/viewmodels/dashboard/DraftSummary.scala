@@ -20,8 +20,11 @@ import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.{CompanyD
 import uk.gov.hmrc.securitiestransferchargefrontend.models.shared.AgentReference
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk._
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.*
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.bulk.CompanyDetails as BulkCompanyDetails
+import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.{AlfConfirmedAddress, ConfirmableAddress, DetailsOfThisTransfer, SecuritiesTarget, TaxRate}
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.shared as stfShared
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.single as stfSingle
 
 import java.time.LocalDate
 
@@ -40,7 +43,24 @@ case class DraftSummary(
                          sh03RoleAtPurchasingCompany: Option[RoleAtPurchasingCompany] = None,
                          sh03BulkAgentReference: Option[AgentReference] = None,
                          sh03BulkCompanyDetails: Option[BulkCompanyDetails]=None,
-                         sh03BulkRoleAtPurchasingCompany: Option[RoleAtPurchasingCompany] = None
+                         sh03BulkRoleAtPurchasingCompany: Option[RoleAtPurchasingCompany] = None,
+                         stfAgentReference: Option[AgentReference] = None,
+                         stfConfirmedAddress: Option[ConfirmableAddress] = None,
+                         stfNameOfBuyer: Option[String] = None,
+                         stfBuyerAddress: Option[AlfConfirmedAddress] = None,
+                         stfNameOfSeller: Option[String] = None,
+                         stfSellerAddress: Option[AlfConfirmedAddress] = None,
+                         stfConnectedPersons: Option[Boolean] = None,
+                         stfApplyingForRelief: Option[Boolean] = None,
+                         stfWhatReliefAreYouApplyingFor: Option[String] = None,
+                         stfSecuritiesTarget: Option[SecuritiesTarget] = None,
+                         stfChargingPoint: Option[LocalDate] = None,
+                         stfTaxRate: Option[TaxRate] = None,
+                         stfPurchasingShares: Option[Boolean] = None,
+                         stfDetailsOfThisTransfer: Option[DetailsOfThisTransfer] = None,
+                         stfOtherSecuritiesType: Option[String] = None,
+                         stfAmountPaidForSecurities: Option[BigDecimal] = None,
+                         stfTotalMarketValue: Option[BigDecimal] = None
                        )
 
 object DraftSummary {
@@ -63,10 +83,29 @@ object DraftSummary {
     sh03BulkRoleAtPurchasingCompany = userAnswers.get(BulkRoleAtPurchasingCompanyPage)
   )
 
+  def stfSummary(userAnswers: UserAnswers): DraftSummary = DraftSummary(
+    stfAgentReference = userAnswers.get(stfShared.AgentReferencePage),
+    stfConfirmedAddress = userAnswers.get(stfSingle.ConfirmAddressPage),
+    stfNameOfBuyer = userAnswers.get(stfSingle.NameOfBuyerPage),
+    stfBuyerAddress = userAnswers.get(stfSingle.StfBuyersAddressPage),
+    stfNameOfSeller = userAnswers.get(stfSingle.NameOfSellerPage),
+    stfSellerAddress = userAnswers.get(stfSingle.StfSellerAddressPage),
+    stfConnectedPersons = userAnswers.get(stfSingle.ConnectedPersonsPage),
+    stfApplyingForRelief = userAnswers.get(stfSingle.ApplyingForReliefPage),
+    stfWhatReliefAreYouApplyingFor = userAnswers.get(stfSingle.WhatReliefAreYouApplyingForPage),
+    stfSecuritiesTarget = userAnswers.get(stfSingle.SecuritiesTargetPage),
+    stfChargingPoint = userAnswers.get(stfSingle.ChargingPointPage),
+    stfTaxRate = userAnswers.get(stfSingle.TaxRatePage),
+    stfPurchasingShares = userAnswers.get(stfSingle.PurchasingSharesPage),
+    stfDetailsOfThisTransfer = userAnswers.get(stfSingle.DetailsOfThisTransferPage),
+    stfOtherSecuritiesType = userAnswers.get(stfSingle.OtherSecuritiesTypePage),
+    stfAmountPaidForSecurities = userAnswers.get(stfSingle.AmountPaidForSecuritiesPage),
+    stfTotalMarketValue = userAnswers.get(stfSingle.TotalMarketValuePage))
+
   def getSummary(userAnswers: UserAnswers): DraftSummary =
     userAnswers.journeyType match {
       case JourneyType.SH03 => sh03Summary(userAnswers)
-      case JourneyType.STF => ???
+      case JourneyType.STF => stfSummary(userAnswers)
     }
 
 }
