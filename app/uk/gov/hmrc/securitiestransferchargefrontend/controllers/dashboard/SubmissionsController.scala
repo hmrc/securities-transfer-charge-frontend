@@ -19,6 +19,7 @@ package uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.FlashKeys
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.pagination.PaginationModel
@@ -76,7 +77,7 @@ class SubmissionsController @Inject()(
         paginationModel = paginationModel
       )
 
-      Ok(view(viewModel, request.flash.get(DeleteDraftController.DeletedDraftFlashKey)))
+      Ok(view(viewModel, request.flash.get(FlashKeys.DeletedDraftSubmissionId)))
     }
   }
 }

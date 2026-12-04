@@ -22,6 +22,7 @@ import uk.gov.hmrc.http.UpstreamErrorResponse
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.clients.SaveAndReturnClient
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.FlashKeys
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
 import uk.gov.hmrc.securitiestransferchargefrontend.handlers.ErrorHandler
@@ -59,9 +60,5 @@ class DeleteDraftController @Inject()(
 
   private def draftDeletedRedirect(submissionId: SubmissionId): Result =
     Redirect(routes.SubmissionsController.onPageLoad())
-      .flashing(DeleteDraftController.DeletedDraftFlashKey -> submissionId.value)
-}
-
-object DeleteDraftController {
-  val DeletedDraftFlashKey: String = "deletedDraftSubmissionId"
+      .flashing(FlashKeys.DeletedDraftSubmissionId -> submissionId.value)
 }

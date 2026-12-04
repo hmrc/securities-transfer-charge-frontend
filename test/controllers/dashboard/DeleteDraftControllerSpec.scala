@@ -26,7 +26,8 @@ import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.http.UpstreamErrorResponse
 import uk.gov.hmrc.securitiestransferchargefrontend.clients.SaveAndReturnClient
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.{DeleteDraftController, routes}
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.FlashKeys
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.SH03
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.DeleteDraftView
@@ -156,7 +157,7 @@ class DeleteDraftControllerSpec extends SpecBase {
 
             status(result) mustEqual SEE_OTHER
             redirectLocation(result).value mustEqual routes.SubmissionsController.onPageLoad().url
-            flash(result).get(DeleteDraftController.DeletedDraftFlashKey).value mustEqual testSubmissionId.value
+            flash(result).get(FlashKeys.DeletedDraftSubmissionId).value mustEqual testSubmissionId.value
             verify(mockSaveAndReturnClient).deleteDraft(eqTo(testSubmissionId))(any())
           }
         }
@@ -198,7 +199,7 @@ class DeleteDraftControllerSpec extends SpecBase {
 
           status(result) mustEqual SEE_OTHER
           redirectLocation(result).value mustEqual routes.SubmissionsController.onPageLoad().url
-          flash(result).get(DeleteDraftController.DeletedDraftFlashKey).value mustEqual testSubmissionId.value
+          flash(result).get(FlashKeys.DeletedDraftSubmissionId).value mustEqual testSubmissionId.value
           verify(mockSaveAndReturnClient, never()).deleteDraft(any())(any())
         }
       }

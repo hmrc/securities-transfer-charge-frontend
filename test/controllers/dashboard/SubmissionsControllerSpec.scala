@@ -26,7 +26,8 @@ import play.api.inject
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.{DeleteDraftController, routes}
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.FlashKeys
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubscriptionId, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.pagination.PaginationModel
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionSummary
@@ -110,7 +111,7 @@ class SubmissionsControllerSpec extends SpecBase with MockitoSugar {
       running(application) {
 
         val request = FakeRequest(GET, submissionsRoute)
-          .withFlash(DeleteDraftController.DeletedDraftFlashKey -> "STT-554345789")
+          .withFlash(FlashKeys.DeletedDraftSubmissionId -> "STT-554345789")
 
         val result = route(application, request).value
 
