@@ -67,3 +67,6 @@ final case class SubmissionCreateResponsePartialFailure(
   agentReference: Option[String]) extends SubmissionCreateResponse
 
 case object SubmissionCreateResponseFailure extends SubmissionCreateResponse
+
+// ETMP rejected the submission with a business (422) validation error. Everything else that fails is SubmissionCreateResponseFailure.
+case object SubmissionCreateResponseValidationFailure extends SubmissionCreateResponse

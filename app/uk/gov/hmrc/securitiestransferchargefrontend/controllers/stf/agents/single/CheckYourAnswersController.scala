@@ -31,6 +31,8 @@ import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.shared.*
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{CyaHtmlData, CyaHtmlRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.TransactionSubmissionService
+import uk.gov.hmrc.securitiestransferchargefrontend.services.SingleSubmissionOutcome
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes as submissionErrorRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.services.stf.TaxDueCalculationService
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.govuk.summarylist.*
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.stf.shared.single.CheckYourAnswersViewModel
@@ -112,8 +114,11 @@ class CheckYourAnswersController @Inject()(
         .map(Redirect)
   }
 
-  private def nextUrl(success: Boolean)(implicit request: StcDataRequest[?]): Future[Call] =
-    if success then navigator.nextPage(CheckYourAnswersPage, NormalMode, TransactionSubmissionService.clearedUserAnswers(request))
-    else Future.successful(navigator.errorPage(CheckYourAnswersPage))
+  private def nextUrl(outcome: SingleSubmissionOutcome)(implicit request: StcDataRequest[?]): Future[Call] =
+    outcome match {
+      case SingleSubmissionOutcome.Submitted         => navigator.nextPage(CheckYourAnswersPage, NormalMode, TransactionSubmissionService.clearedUserAnswers(request))
+      case SingleSubmissionOutcome.SystemFailure     => Future.successful(submissionErrorRoutes.SubmissionProcessingErrorController.onSystemFailure())
+      case SingleSubmissionOutcome.ValidationFailure => Future.successful(submissionErrorRoutes.SubmissionProcessingErrorController.onValidationFailure())
+    }
 
 }

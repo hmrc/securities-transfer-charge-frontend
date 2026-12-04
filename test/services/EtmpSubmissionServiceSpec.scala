@@ -184,6 +184,18 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       }
     }
 
+    "return a validation failure if ETMP returns a business (422) error" in {
+      val resp = StcTransactionCreateBusinessError(StcTransactionCreateBusinessErrorBody("2026-01-01T00:00:00Z", "003", "Invalid"))
+      val service = new EtmpSubmissionServiceImpl(FakeEtmpSubmissionClient(resp))
+      service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs).futureValue mustBe SubmissionCreateResponseValidationFailure
+    }
+
+    "return a system failure if ETMP returns a bad request (400)" in {
+      val resp = StcTransactionCreateBadRequest(StcTransactionCreateBadRequestBody("400", "bad", "log-id"))
+      val service = new EtmpSubmissionServiceImpl(FakeEtmpSubmissionClient(resp))
+      service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs).futureValue mustBe SubmissionCreateResponseFailure
+    }
+
     "return success if ETMP returns only successful responses (SH03)" in {
       val resp = successfulChargesResponseGen.sample.get
       val fakeClient = FakeEtmpSubmissionClient(resp)
