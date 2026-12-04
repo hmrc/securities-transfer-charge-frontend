@@ -54,22 +54,59 @@ class BundledReliefsSpec extends SpecBase with MockitoSugar {
       val loader    = app.injector.instanceOf[ResourceLoader]
 
       new BundledReliefsImpl(loader, appConfig).reliefs.map(_.name) must contain allOf (
-        "Charities Relief",
-        "PISCES",
-        "UK Listing Relief"
+        "Group Relief",
+        "PISCES exemption",
+        "New UK Listings Exemption"
       )
     }
 
-    "must bundle the 15 reliefs, each at 100, in the file shipped with the service" in {
+    "must bundle the 14 reliefs, each at 100, in the file shipped with the service" in {
       val app       = applicationBuilder().build()
       val appConfig = app.injector.instanceOf[FrontendAppConfig]
       val loader    = app.injector.instanceOf[ResourceLoader]
 
       val reliefs = new BundledReliefsImpl(loader, appConfig).reliefs
 
-      reliefs.size mustBe 15
+      reliefs.size mustBe 14
       reliefs.map(_.rate).toSet mustBe Set(100)
-      reliefs.map(_.name).distinct.size mustBe 15
+      reliefs.map(_.name).distinct.size mustBe 14
+    }
+
+    "must bundle exactly the reliefs listed in STOSB-2365, in that order" in {
+      val app       = applicationBuilder().build()
+      val appConfig = app.injector.instanceOf[FrontendAppConfig]
+      val loader    = app.injector.instanceOf[ResourceLoader]
+
+      new BundledReliefsImpl(loader, appConfig).reliefs.map(_.name) mustBe Seq(
+        "Group Relief",
+        "Maintenance Funds for Historic Buildings exemption",
+        "Transfers to Charities etc exemption",
+        "Stock loans and repos exemption",
+        "Intermediaries Relief",
+        "Resolution of Financial Institutions Exemption",
+        "Recognised Growth Markets Exemption",
+        "Hybrid Capital Instruments exemption",
+        "New UK Listings Exemption",
+        "Demergers Exemption",
+        "Insertion of new holding company exemption",
+        "Stock loans and repos: return prevented by insolvency exemption",
+        "PISCES exemption",
+        "Qualifying Asset Holding Companies Relief"
+      )
+    }
+
+    "must not contain a relief that was in the old list" in {
+      val app       = applicationBuilder().build()
+      val appConfig = app.injector.instanceOf[FrontendAppConfig]
+      val loader    = app.injector.instanceOf[ResourceLoader]
+
+      new BundledReliefsImpl(loader, appConfig).reliefs.map(_.name) must contain noneOf (
+        "Charities Relief",
+        "Demutualisation of Insurance Companies",
+        "Insolvency/Bankruptcy Relief",
+        "Reconstruction & Acquisition Relief",
+        "Share Incentive Plans"
+      )
     }
 
     "must give no reliefs, rather than fail, when the file cannot be read" in {
