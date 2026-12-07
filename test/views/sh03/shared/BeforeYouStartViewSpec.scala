@@ -24,6 +24,8 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.shared.BeforeYouStartView
 import views.ViewBaseSpec
 
+import scala.jdk.CollectionConverters.*
+
 class BeforeYouStartViewSpec extends ViewBaseSpec {
 
   override def fakeApplication(): Application =
@@ -37,13 +39,14 @@ class BeforeYouStartViewSpec extends ViewBaseSpec {
     )
 
   object ExpectedContent {
-    val title: String = messages("sh03.beforeYouStart.title")
-    val heading: String = messages("sh03.beforeYouStart.heading")
-    val p1: String = messages("sh03.beforeYouStart.p1")
-    val p2: String = messages("sh03.beforeYouStart.p2")
-    val p3: String = messages("sh03.beforeYouStart.p3")
-    val p4: String = messages("sh03.beforeYouStart.p4")
-    val continue: String = messages("site.continue")
+    val title    = "Before you start"
+    val heading  = "Before you start"
+    val p1       = "Use this online service to report the purchase of a limited company’s own shares. You do not need to send us a Companies House SH03 form. You also do not need to report the purchase if the company is a Qualifying Asset Holding Company and the conditions for exemption are met."
+    val p2       = "How to report a purchase or share buyback:"
+    val step1    = "Tell us about the company, the consideration, and if the company is applying for a relief."
+    val step2    = "Pay the tax due within 30 days of the charging point."
+    val p3       = "Once your payment has been processed, a transfer reference number will be generated for each purchase of shares. Use this to confirm the buyback has been reported to HMRC and the tax paid."
+    val continue: String          = messages("site.continue")
     val returnToDashboard: String = messages("return-to-dashboard.link")
   }
 
@@ -55,17 +58,30 @@ class BeforeYouStartViewSpec extends ViewBaseSpec {
 
       "have the correct title" in {
         beforeYouStartView.title must include(ExpectedContent.title)
+        beforeYouStartView.title must include(messages("sh03.section.name").trim)
       }
 
       "have the correct heading" in {
-        beforeYouStartView.select("h1").text() must include(ExpectedContent.heading)
+        beforeYouStartView.select("h1").text() mustBe ExpectedContent.heading
       }
 
-      "display the correct content" in {
-        beforeYouStartView.para(1) mustBe Some(ExpectedContent.p1)
-        beforeYouStartView.para(2) mustBe Some(ExpectedContent.p2)
-        beforeYouStartView.para(3) mustBe Some(ExpectedContent.p3)
-        beforeYouStartView.para(4) mustBe Some(ExpectedContent.p4)
+      "display the correct paragraphs" in {
+        beforeYouStartView.paras.take(3) mustBe List(ExpectedContent.p1, ExpectedContent.p2, ExpectedContent.p3)
+      }
+
+      "display the steps as a numbered list" in {
+        val steps = beforeYouStartView.select("main ol.govuk-list--number li").asScala.map(_.text).toList
+        steps mustBe List(ExpectedContent.step1, ExpectedContent.step2)
+      }
+
+      "show the steps after the 'how to report' paragraph and before the last paragraph" in {
+        val main  = beforeYouStartView.select("main").first()
+        val order = main.select("p.govuk-body, ol").asScala.map(e => e.tagName -> e.text).toList.take(4)
+        order.map(_._1) mustBe List("p", "p", "ol", "p")
+      }
+
+      "not show any message keys" in {
+        beforeYouStartView.select("main").text() must not include "beforeYouStart"
       }
 
       "have a continue button" in {

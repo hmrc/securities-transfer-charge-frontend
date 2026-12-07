@@ -26,18 +26,22 @@
 
 @()(implicit request: Request[_], messages: Messages)
 
-@layout(pageTitle = titleNoForm(messages("sh03.beforeYouStart.title"),Some(messages("sh03.section.name"))),backLinkUrl = Some(routes.DashboardController.onPageLoad().url)) {
+@layout(pageTitle = titleNoForm(messages("sh03.beforeYouStart.title"), Some(messages("sh03.section.name"))), backLinkUrl = Some(routes.DashboardController.onPageLoad().url)) {
 
     <h1 class="govuk-heading-l">
         @messages("sh03.beforeYouStart.heading")
     </h1>
 
-    @for(key <- Seq("sh03.beforeYouStart.p1","sh03.beforeYouStart.p2","sh03.beforeYouStart.p3","sh03.beforeYouStart.p4"
-    )) {
-        <p class="govuk-body">
-            @messages(key)
-        </p>
-    }
+    <p class="govuk-body">@messages("sh03.beforeYouStart.p1")</p>
+
+    <p class="govuk-body">@messages("sh03.beforeYouStart.p2")</p>
+
+    <ol class="govuk-list govuk-list--number govuk-!-margin-left-5">
+        <li>@messages("sh03.beforeYouStart.step1")</li>
+        <li>@messages("sh03.beforeYouStart.step2")</li>
+    </ol>
+
+    <p class="govuk-body">@messages("sh03.beforeYouStart.p3")</p>
 
     @formHelper(action = sh03SharedRoutes.BeforeYouStartController.onSubmit()) {
 

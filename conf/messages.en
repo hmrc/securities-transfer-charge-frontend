@@ -981,10 +981,11 @@ sh03.section.name =  Share buyback (SH03)
 submissionsDashboard.sh03.button = start sh03
 sh03.beforeYouStart.title = Before you start
 sh03.beforeYouStart.heading = Before you start
-sh03.beforeYouStart.p1 = Use this service to submit details about a purchase of a limited company’s own shares, and pay the charges due.
-sh03.beforeYouStart.p2 = You can use this online service to tell us about the purchase, instead of the Companies House SH03 form.
-sh03.beforeYouStart.p3 = Once you have submitted details about the purchase you will get a printable confirmation including the transfer reference number, which can be sent to Companies House.
-sh03.beforeYouStart.p4 = You do not need to tell us about transfers where the company is a Qualifying Asset Holding Company, and the conditions for exemption are met.
+sh03.beforeYouStart.p1 = Use this online service to report the purchase of a limited company’s own shares. You do not need to send us a Companies House SH03 form. You also do not need to report the purchase if the company is a Qualifying Asset Holding Company and the conditions for exemption are met.
+sh03.beforeYouStart.p2 = How to report a purchase or share buyback:
+sh03.beforeYouStart.step1 = Tell us about the company, the consideration, and if the company is applying for a relief.
+sh03.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point.
+sh03.beforeYouStart.p3 = Once your payment has been processed, a transfer reference number will be generated for each purchase of shares. Use this to confirm the buyback has been reported to HMRC and the tax paid.
 
 agent.sh03.agentReference.hint = You can add a reference for your own records and to help you find this transfer later. It will not be used by HMRC
 
