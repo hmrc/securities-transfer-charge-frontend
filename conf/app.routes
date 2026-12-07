@@ -17,7 +17,8 @@ GET        /cant-access-page                              uk.gov.hmrc.securities
 
 
 GET        /bulk/change-file                                uk.gov.hmrc.securitiestransferchargefrontend.controllers.ChangeFileCheckController.onPageLoad()
-GET        /bulk/file-not-saved                             uk.gov.hmrc.securitiestransferchargefrontend.controllers.YourFileWillNotBeSavedController.onPageLoad()
+GET        /bulk-save                                       uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.onPageLoad()
+POST       /bulk-save                                       uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.onSubmit()
 
 GET        /submissions                                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.SubmissionsController.onPageLoad(draftsPage: Option[Int] ?= None, readyToPayPage: Option[Int] ?= None, overduePage: Option[Int] ?= None, recentPage: Option[Int] ?= None)
 

@@ -31,8 +31,8 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.YourFileWillNotBeSavedController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.JourneyRecoveryController
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.SH03
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, NormalMode, UserAnswers}
@@ -297,12 +297,8 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
         }
       }
 
-      "must save the answers without the fileUploadReference, clear the session and redirect to Your File Will Not Be Saved when Save and return is clicked, without submitting" in {
-        //TODO: This test will need updated when the deletion of user answers is moved to the YourFileWillNotBeSavedController - see ticket STOSB-2156
-        when(mockSessionRepository.clear(any())).thenReturn(Future.successful(()))
-
+      "must redirect to Your File Will Not Be Saved without saving, clearing or submitting anything when Save and return is clicked" in {
         val answerPersistenceService = mock[AnswerPersistenceService]
-        when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
 
         val application = applicationBuilder(userAnswers = Some(completeUserAnswers), sessionRepository = mockSessionRepository)
           .overrides(
@@ -322,15 +318,10 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
           val result = route(application, request).value
 
           status(result) mustEqual SEE_OTHER
-          redirectLocation(result).value mustEqual YourFileWillNotBeSavedController.onPageLoad().url
+          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad().url
 
-          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
-          verify(answerPersistenceService).save(captor.capture())(any[HeaderCarrier])
-          completeUserAnswers.fileUploadReference mustBe defined
-          captor.getValue.fileUploadReference mustBe None
-          captor.getValue.data mustEqual completeUserAnswers.data
-
-          verify(mockSessionRepository).clear(eqTo(completeUserAnswers.userId))
+          verify(answerPersistenceService, never()).save(any[UserAnswers])(any[HeaderCarrier])
+          verify(mockSessionRepository, never()).clear(any())
           verify(mockRepository, never()).findDocumentByReference(anyString())
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
           verify(mockTransactionSubmissionService, never()).submitBulkSh03(any())(using any[StcDataRequest[?]]())
