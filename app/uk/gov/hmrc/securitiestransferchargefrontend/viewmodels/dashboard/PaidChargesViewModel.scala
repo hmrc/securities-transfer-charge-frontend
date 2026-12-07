@@ -25,11 +25,6 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.EtmpSuccessResponseExtensions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.{EtmpChargeDetail, SttTransfer}
 
-/**
- * Everything the Paid charges page needs.
- *
- * @param chargesTable the fully paid charges of one transfer; unpaid and part-paid charges stay on the Transfer details page
- */
 final case class PaidChargesViewModel(
   submissionId     : String,
   transferNumber   : Int,
