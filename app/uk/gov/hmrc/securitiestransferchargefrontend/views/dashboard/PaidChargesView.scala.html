@@ -15,14 +15,48 @@
  *@
 
 @import uk.gov.hmrc.securitiestransferchargefrontend.views.html.templates
+@import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
+@import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.PaidChargesViewModel
+@import uk.gov.hmrc.hmrcfrontend.views.viewmodels.hmrcstandardpage.TemplateOverrides
 
 @this(
-        layout: templates.Layout
+        layout: templates.Layout,
+        govukBreadcrumbs: GovukBreadcrumbs,
+        govukTable: GovukTable
 )
 
-@(submissionId: String, transferNumber: Int)(implicit request: Request[_], messages: Messages)
+@(viewModel: PaidChargesViewModel)(implicit request: Request[_], messages: Messages)
 
-@layout(pageTitle = titleNoForm(messages("paidCharges.title"))) {
+@layout(
+    pageTitle = s"${messages("paidCharges.title")} - ${messages("reportAndPay.title")} - ${messages("site.govuk")}",
+    showBackLink = false,
+    mainContentLayout = Some(TemplateOverrides.noMainContentLayout)
+) {
 
-    <h1 class="govuk-heading-l" data-submission-id="@submissionId" data-transfer-number="@transferNumber">@messages("paidCharges.heading")</h1>
+    @govukBreadcrumbs(
+        Breadcrumbs(items = Seq(
+            BreadcrumbsItem(content = Text(messages("breadcrumbs.dashboard")), href = Some(dashboardRoutes.DashboardController.onPageLoad().url)),
+            BreadcrumbsItem(content = Text(messages("breadcrumbs.submissions")), href = Some(dashboardRoutes.SubmissionsController.onPageLoad().url)),
+            BreadcrumbsItem(
+                content = Text(messages("transferDetails.breadcrumb.submission", viewModel.submissionId)),
+                href = Some(dashboardRoutes.SubmissionDetailsController.onPageLoad(viewModel.submissionId).url)
+            ),
+            BreadcrumbsItem(
+                content = Text(messages("paidCharges.breadcrumb.transfer", viewModel.transferNumber)),
+                href = Some(viewModel.transferUrl)
+            )
+        ))
+    )
+
+    <h1 class="govuk-heading-l">@messages("paidCharges.heading")</h1>
+
+    <div class="govuk-grid-row">
+        <div class="govuk-grid-column-two-thirds">
+            @govukTable(viewModel.chargesTable)
+
+            <p class="govuk-body">
+                <a class="govuk-link" id="return-to-transfer" href="@viewModel.transferUrl">@messages("paidCharges.returnToTransfer", viewModel.transferNumber)</a>
+            </p>
+        </div>
+    </div>
 }

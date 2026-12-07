@@ -1564,3 +1564,7 @@ agent.transferDetails.sh03.minimumAmountPaid = Minimum amount paid for the share
 
 paidCharges.title = Paid charges
 paidCharges.heading = Paid charges
+paidCharges.breadcrumb.transfer = Transfer {0}
+paidCharges.table.chargeType = Charge type
+paidCharges.table.amountPaid = Amount paid
+paidCharges.returnToTransfer = Return to Transfer {0}

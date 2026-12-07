@@ -16,24 +16,41 @@
 
 package uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard
 
+import play.api.Logging
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
+import uk.gov.hmrc.securitiestransferchargefrontend.services.DashboardService
+import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.PaidChargesViewModel
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.PaidChargesView
 
 import javax.inject.{Inject, Named}
+import scala.concurrent.ExecutionContext
 
-// Placeholder: the Paid charges page will be built in its own story.
 class PaidChargesController @Inject()(
                                        override val messagesApi: MessagesApi,
                                        @Named("any") auth: StcAuthEnrolledAction,
                                        val controllerComponents: MessagesControllerComponents,
-                                       view: PaidChargesView
-                                     ) extends FrontendBaseController with I18nSupport {
+                                       view: PaidChargesView,
+                                       dashboardService: DashboardService
+                                     )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport with Logging {
 
-  def onPageLoad(submissionId: String, transferNumber: Int): Action[AnyContent] = auth {
+  def onPageLoad(submissionId: String, transferNumber: Int): Action[AnyContent] = auth.async {
     implicit request =>
-      Ok(view(submissionId, transferNumber))
+      dashboardService.getSubmission(request.subscriptionId, SubmissionId(submissionId)).map { submission =>
+        submission.transferAt(transferNumber) match {
+          case None =>
+            logger.warn(s"Submission $submissionId has no transfer number $transferNumber")
+            Redirect(routes.JourneyRecoveryController.onPageLoad())
+          case Some(transfer) if PaidChargesViewModel.paidCharges(transfer).isEmpty =>
+            Redirect(dashboardRoutes.TransferDetailsController.onPageLoad(submissionId, transferNumber))
+          case Some(transfer) =>
+            Ok(view(PaidChargesViewModel.build(submission.submissionId, transferNumber, transfer)))
+        }
+      }
   }
 }
