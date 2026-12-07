@@ -335,7 +335,7 @@ class CheckYourAnswersControllerSpec extends SpecBase {
         }
       }
 
-      "must redirect to the error page when the submission fails" in {
+      "must redirect to the submission system failure page when the submission fails" in {
         val mockNavigator = mock[Navigator]
         val mockTransactionSubmissionService = mock[TransactionSubmissionService]
 
@@ -355,6 +355,33 @@ class CheckYourAnswersControllerSpec extends SpecBase {
 
           status(result) mustEqual SEE_OTHER
           redirectLocation(result).value mustEqual uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.SubmissionProcessingErrorController.onSystemFailure().url
+
+          verify(mockTransactionSubmissionService).submitSingleStf(using any[StcDataRequest[?]]())
+          verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
+          verify(mockNavigator, never()).returnToDashboard(any())
+        }
+      }
+
+      "must redirect to the submission validation failure page when ETMP rejects the submission with a validation error" in {
+        val mockNavigator = mock[Navigator]
+        val mockTransactionSubmissionService = mock[TransactionSubmissionService]
+
+        when(mockTransactionSubmissionService.submitSingleStf(using any[StcDataRequest[?]]()))
+          .thenReturn(Future.successful(SingleSubmissionOutcome.ValidationFailure))
+
+        val application = applicationBuilder(userAnswers = Some(completeUserAnswers))
+          .overrides(
+            bind[Navigator].qualifiedWith(Names.named("individuals")).toInstance(mockNavigator),
+            bind[TransactionSubmissionService].toInstance(mockTransactionSubmissionService)
+          )
+          .build()
+
+        running(application) {
+          val request = FakeRequest(POST, routes.CheckYourAnswersController.onSubmit().url)
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.SubmissionProcessingErrorController.onValidationFailure().url
 
           verify(mockTransactionSubmissionService).submitSingleStf(using any[StcDataRequest[?]]())
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())

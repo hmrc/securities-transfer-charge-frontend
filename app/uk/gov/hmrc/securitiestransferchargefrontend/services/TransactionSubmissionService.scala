@@ -74,7 +74,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
     implicit val hc: HeaderCarrier = headerCarrierCreator.create(request)
     val submissionId = request.userAnswers.submissionId
     val submit = submitFunctionFor(transferType)
-    for {
+    val attempt = for {
       subscription <- subscriptionService.getSubscription(request.request.subscriptionId)
       affinityData = getAffinityData(subscription)(request.request.affinityGroup)
       reliefs <- reliefsFor(submissionId)
@@ -84,21 +84,30 @@ final class TransactionSubmissionServiceImpl @Inject()(
           request.userAnswers,
           affinityData,
           reliefs
-        ).recover { case NonFatal(e) =>
-          logger.warn(s"Submitting ${transferType.toString} $submissionId to ETMP failed", e)
-          SubmissionCreateResponseFailure
-        }
+        )
       }
+    } yield (response, affinityData, reliefs)
 
-      _ = response.fold(
-        onSuccess        = handleSingleSuccess(transferType, affinityData, reliefs.getOrElse(Seq.empty)),
-        onPartialFailure = handleSinglePartialFailure(transferType),
-        onFailure        = handleSingleFailure(transferType, submissionId)
-      )
-    } yield response match {
-      case r if r.isSuccessful                       => SingleSubmissionOutcome.Submitted
-      case SubmissionCreateResponseValidationFailure => SingleSubmissionOutcome.ValidationFailure
-      case _                                         => SingleSubmissionOutcome.SystemFailure
+    // Anything that goes wrong getting a response (subscription, reliefs or ETMP itself, e.g. a 5xx) is a system failure.
+    // The handlers below stay outside the recover so that a problem in them is never reported as a failed submission.
+    attempt.map(Option(_)).recover { case NonFatal(e) =>
+      logger.warn(s"Submitting ${transferType.toString} $submissionId failed", e)
+      None
+    }.map {
+      case Some((response, affinityData, reliefs)) =>
+        response.fold(
+          onSuccess        = handleSingleSuccess(transferType, affinityData, reliefs.getOrElse(Seq.empty)),
+          onPartialFailure = handleSinglePartialFailure(transferType),
+          onFailure        = handleSingleFailure(transferType, submissionId)
+        )
+        response match {
+          case _: SubmissionCreateResponseSuccess        => SingleSubmissionOutcome.Submitted
+          case SubmissionCreateResponseValidationFailure => SingleSubmissionOutcome.ValidationFailure
+          case _                                         => SingleSubmissionOutcome.SystemFailure
+        }
+      case None =>
+        handleSingleFailure(transferType, submissionId)
+        SingleSubmissionOutcome.SystemFailure
     }
   }
 

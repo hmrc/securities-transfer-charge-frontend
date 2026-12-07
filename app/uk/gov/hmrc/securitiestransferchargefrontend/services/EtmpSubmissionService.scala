@@ -126,9 +126,9 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
   private val formatter  = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.UK)
 
   private val toSubmissionCreateResponse: UserAnswers => StcTransactionCreateResponse => SubmissionCreateResponse = userAnswers => {
-    case StcTransactionCreateProcessed(body) => toSubmissionCreateResponseSuccess(userAnswers, body)
+    case StcTransactionCreateProcessed(body)  => toSubmissionCreateResponseSuccess(userAnswers, body)
     case _: StcTransactionCreateBusinessError => SubmissionCreateResponseValidationFailure
-    case _                                   => SubmissionCreateResponseFailure
+    case _                                    => SubmissionCreateResponseFailure
   }
 
   private def toSubmissionCreateResponseSuccess(userAnswers: UserAnswers, processed: StcTransactionCreateProcessedBody): SubmissionCreateResponse = {

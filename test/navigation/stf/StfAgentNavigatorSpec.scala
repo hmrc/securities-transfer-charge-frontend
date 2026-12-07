@@ -33,7 +33,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.models.shared.AgentReference
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.*
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.stf.agents.StfAgentNavigator
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.Page
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.{Page, SubmissionProcessingErrorPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.bulk.{BulkAgentReferencePage, BulkCheckYourAnswersPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.shared.{AgentReferencePage, HowToNotifyAboutSecuritiesTransferPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.single.*
@@ -284,6 +284,11 @@ class StfAgentNavigatorSpec extends SpecBase with ScalaFutures {
     }
 
     "in Previous Pages" - {
+
+      "must go from the SubmissionProcessingErrorPage back to Check your answers" in {
+        val result = navigator.previousPage(SubmissionProcessingErrorPage, NormalMode, emptyUserAnswers)
+        result mustBe agentSingleRoutes.CheckYourAnswersController.onPageLoad()
+      }
 
       "must go from a page that doesn't exist in the previous route map to Journey Recovery" in {
         case object UnknownPage extends Page

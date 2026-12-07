@@ -17,49 +17,55 @@
 package uk.gov.hmrc.securitiestransferchargefrontend.controllers
 
 import play.api.i18n.{I18nSupport, MessagesApi}
-import play.api.mvc.{Action, AnyContent, Call, MessagesControllerComponents}
+import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
+import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.routes as sh03AgentRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.routes as sh03OrgRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.single.routes as stfAgentRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.single.routes as stfIndividualRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.organisations.single.routes as stfOrgRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
-import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.{SH03, STF}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.NormalMode
+import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.SubmissionProcessingErrorPage
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.submission.{SubmissionSystemFailureView, SubmissionValidationFailureView}
 
 import javax.inject.{Inject, Named}
 
 class SubmissionProcessingErrorController @Inject()(
-  override val messagesApi: MessagesApi,
-  @Named("any") stcAuthEnrolled: StcAuthEnrolledAction,
-  getData: StcDataRetrievalAction,
-  requireData: StcDataRequiredAction,
-  val controllerComponents: MessagesControllerComponents,
-  systemFailureView: SubmissionSystemFailureView,
-  validationFailureView: SubmissionValidationFailureView
-) extends FrontendBaseController with I18nSupport {
+                                                     override val messagesApi: MessagesApi,
+                                                     @Named("individuals") individualsNavigator: Navigator,
+                                                     @Named("organisations") organisationsNavigator: Navigator,
+                                                     @Named("agents") agentsNavigator: Navigator,
+                                                     @Named("orgSh03") orgSh03Navigator: Navigator,
+                                                     @Named("agentsSh03") agentsSh03Navigator: Navigator,
+                                                     @Named("any") stcAuthEnrolled: StcAuthEnrolledAction,
+                                                     getData: StcDataRetrievalAction,
+                                                     requireData: StcDataRequiredAction,
+                                                     val controllerComponents: MessagesControllerComponents,
+                                                     systemFailureView: SubmissionSystemFailureView,
+                                                     validationFailureView: SubmissionValidationFailureView
+                                                   ) extends FrontendBaseController with I18nSupport {
 
   // ETMP rejected the submission because of a system failure
   def onSystemFailure(): Action[AnyContent] = (stcAuthEnrolled andThen getData andThen requireData) { implicit request =>
-    val cya = checkYourAnswersCall(request)
-    Ok(systemFailureView(request.userAnswers.submissionId.value, cya))
+    Ok(systemFailureView(request.userAnswers.submissionId.value, checkYourAnswers))
   }
 
   // ETMP rejected the submission because of validation error(s)
   def onValidationFailure(): Action[AnyContent] = (stcAuthEnrolled andThen getData andThen requireData) { implicit request =>
     val draft = dashboardRoutes.DraftController.onPageLoad(request.userAnswers.submissionId.value)
-    Ok(validationFailureView(request.userAnswers.submissionId.value, draft, checkYourAnswersCall(request)))
+    Ok(validationFailureView(request.userAnswers.submissionId.value, draft, checkYourAnswers))
   }
 
-  private def checkYourAnswersCall(request: StcDataRequest[?]): Call =
-    (request.userAnswers.journeyType, request.request.affinityGroupKey) match {
-      case (JourneyType.STF, "agent")  => stfAgentRoutes.CheckYourAnswersController.onPageLoad()
-      case (JourneyType.STF, "org")    => stfOrgRoutes.CheckYourAnswersController.onPageLoad()
-      case (JourneyType.STF, _)        => stfIndividualRoutes.CheckYourAnswersController.onPageLoad()
-      case (JourneyType.SH03, "agent") => sh03AgentRoutes.CheckYourAnswersController.onPageLoad()
-      case (JourneyType.SH03, _)       => sh03OrgRoutes.CheckYourAnswersController.onPageLoad()
+  private def checkYourAnswers(implicit request: StcDataRequest[?]) =
+    navigatorFor(request).previousPage(SubmissionProcessingErrorPage, NormalMode, request.userAnswers)
+
+  private def navigatorFor(request: StcDataRequest[?]): Navigator =
+    (request.userAnswers.journeyType, request.request.affinityGroup) match {
+      case (STF, AffinityGroup.Organisation) => organisationsNavigator
+      case (STF, AffinityGroup.Agent)        => agentsNavigator
+      case (STF, _)                          => individualsNavigator
+      case (SH03, AffinityGroup.Agent)       => agentsSh03Navigator
+      case (SH03, _)                         => orgSh03Navigator
     }
 }

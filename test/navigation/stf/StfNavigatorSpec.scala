@@ -237,6 +237,11 @@ class StfNavigatorSpec extends SpecBase with ScalaFutures {
 
     "Previous Pages" - {
 
+      "must go from the SubmissionProcessingErrorPage back to Check your answers" in {
+        val result = navigator.previousPage(SubmissionProcessingErrorPage, NormalMode, emptyUserAnswers)
+        result mustBe individualSingleRoutes.CheckYourAnswersController.onPageLoad()
+      }
+
       "must go from a page that doesn't exist in the previous route map to Journey Recovery" in {
         case object UnknownPage extends Page
         val result = navigator.previousPage(UnknownPage, NormalMode, emptyUserAnswers)

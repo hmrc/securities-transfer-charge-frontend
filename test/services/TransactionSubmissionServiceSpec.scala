@@ -168,6 +168,14 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
         r mustBe SingleSubmissionOutcome.SystemFailure
       }
     }
+    "Return a system failure outcome if the subscription cannot be retrieved" in new TestSetup {
+      when(mockSubscriptionService.getSubscription(any[SubscriptionId])(any[RequestHeader])).thenReturn(Future.failed(new RuntimeException("no subscription")))
+      val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService())
+      whenReady(service.submitSingleStf) { r =>
+        verify(mockAuditService, times(1)).audit(any())(any())
+        r mustBe SingleSubmissionOutcome.SystemFailure
+      }
+    }
     "Call NRS if ETMP succeeds (SH03)" in new TestSetup {
       when(dataRequest.request.affinityGroup).thenReturn(AffinityGroup.Organisation)
       when(mockStcAuthorisedRequest.uniqueIdentifier).thenReturn(OrganisationUniqueIdentifier(Some(Fixtures.testUtr)))

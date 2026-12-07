@@ -65,6 +65,7 @@ class BackwardsRoutes(defaultPage: Call):
     case AmountPaidForSecuritiesPage => _ => agentSingleRoutes.OtherSecuritiesTypeController.onPageLoad(NormalMode)
     case DetailsOfThisTransferPage => _ => agentSingleRoutes.PurchasingSharesController.onPageLoad(NormalMode)
     case TotalMarketValuePage => _ => agentSingleRoutes.AmountPaidForSecuritiesController.onPageLoad(NormalMode)
+    case SubmissionProcessingErrorPage => _ => agentSingleRoutes.CheckYourAnswersController.onPageLoad()
     case CheckYourAnswersPage => _.fold(defaultPage) { userAnswers =>
       dataDependent(PurchasingSharesPage, userAnswers) { isPurchasingShares =>
         if (isPurchasingShares) {
