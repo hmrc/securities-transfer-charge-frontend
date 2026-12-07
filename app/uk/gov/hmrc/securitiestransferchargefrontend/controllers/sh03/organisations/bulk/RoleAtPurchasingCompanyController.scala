@@ -25,6 +25,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.JourneyRecoveryController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.isReturn
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.shared.RoleAtPurchasingCompanyFormProvider
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.FromRole
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.RoleAtPurchasingCompany
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{Mode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
@@ -86,15 +87,19 @@ class RoleAtPurchasingCompanyController @Inject()(
             case Some(_) if value.role == RoleAtPurchasingCompany.unsupportedRole =>
               removeRoleAndRedirect
 
+            // The file is only dropped if the user confirms Return to dashboard on the next page
+            case Some(_) if isReturn(request) =>
+              for {
+                updatedAnswers <- Future.fromTry(request.userAnswers.set(BulkRoleAtPurchasingCompanyPage, value))
+                _              <- answerPersistenceService.save(updatedAnswers)
+              } yield Redirect(sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromRole, mode))
+
             case Some(_) =>
               for {
                 updatedAnswers <- Future.fromTry(request.userAnswers.set(BulkRoleAtPurchasingCompanyPage, value))
                 _              <- answerPersistenceService.save(updatedAnswers)
                 nextPage       <- navigator.nextPage(BulkRoleAtPurchasingCompanyPage, mode, updatedAnswers)
-              } yield
-                // The file is only dropped if the user confirms Return to dashboard on the next page
-                if isReturn(request) then Redirect(sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad())
-                else Redirect(nextPage)
+              } yield Redirect(nextPage)
 
             case None =>
               Future.successful(Redirect(JourneyRecoveryController.onPageLoad()))
@@ -109,7 +114,7 @@ class RoleAtPurchasingCompanyController @Inject()(
       updatedAnswers <- Future.fromTry(request.userAnswers.remove(BulkRoleAtPurchasingCompanyPage))
       _              <- answerPersistenceService.save(updatedAnswers.setNextPage(routes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode)))
     } yield Redirect(
-      if isReturn(request) then sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad()
+      if isReturn(request) then sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromRole, NormalMode)
       else routes.CannotSubmitFormErrorController.onPageLoad()
     )
 }

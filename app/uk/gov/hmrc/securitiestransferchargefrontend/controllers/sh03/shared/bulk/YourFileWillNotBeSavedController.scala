@@ -25,8 +25,10 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.{FromCheckYourAnswers, FromRole}
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk.routes as sh03AgentBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.bulk.routes as sh03OrgBulkRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.models.Mode
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{ParsedStcRowsRepository, SessionRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.DraftDeletion
@@ -51,12 +53,13 @@ class YourFileWillNotBeSavedController @Inject()(
                                                   clock: Clock
                                                 )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
-  def onPageLoad(): Action[AnyContent] = (stcAuthEnrolled andThen getData andThen requireData) {
+  // from is the page the user clicked Save and return on: FromRole or FromCheckYourAnswers
+  def onPageLoad(from: String, mode: Mode): Action[AnyContent] = (stcAuthEnrolled andThen getData andThen requireData) {
     implicit request =>
-      continueCall match {
-        case Some(call) =>
+      cameFrom(from, mode) match {
+        case Some(cameFrom) =>
           val deletion = DraftDeletion.from(request.userAnswers, clock, appConfig.draftTtlDays)
-          Ok(view(YourFileWillNotBeSavedViewModel(deletion, call)))
+          Ok(view(YourFileWillNotBeSavedViewModel(deletion, cameFrom)))
 
         case None =>
           Redirect(routes.JourneyRecoveryController.onPageLoad())
@@ -66,15 +69,14 @@ class YourFileWillNotBeSavedController @Inject()(
   // Return to dashboard: the uploaded file is dropped, the rest of the answers are kept as a draft.
   def onSubmit(): Action[AnyContent] = (stcAuthEnrolled andThen getData andThen requireData).async {
     implicit request =>
-      continueCall match {
-        case Some(_) =>
+      templateInstructions match {
+        case Some(templateInstructionsPage) =>
           val userAnswers = request.userAnswers
           // Without the file the draft resumes at the template page, so the user uploads it again
-          val draft = userAnswers.clearFileUploadReference()
-          val draftWithResumePage = templateInstructionsCall.fold(draft)(draft.setNextPage)
+          val draftWithResumePage = userAnswers.clearFileUploadReference().setNextPage(templateInstructionsPage)
           for {
-            _ <- userAnswers.fileUploadReference.fold(Future.unit)(parsedStcRowsRepository.delete)
             _ <- answerPersistenceService.save(draftWithResumePage)
+            _ <- userAnswers.fileUploadReference.fold(Future.unit)(parsedStcRowsRepository.delete)
             _ <- sessionRepository.clear(userAnswers.userId)
           } yield Redirect(dashboardRoutes.DashboardController.onPageLoad())
 
@@ -83,26 +85,31 @@ class YourFileWillNotBeSavedController @Inject()(
       }
   }
 
-  /*
-   * Continue my submission and the back link go to the bulk check your answers page.
-   * The cya page will validate the user answers and redirect the user to the first missing answer if necessary.
-   */
-  private def continueCall(implicit request: StcDataRequest[?]): Option[Call] =
-    request.request.affinityGroup match {
-      case AffinityGroup.Organisation =>
-        Some(request.userAnswers.fileUploadReference.fold(sh03OrgBulkRoutes.TemplateInstructionsController.onPageLoad())(
-          sh03OrgBulkRoutes.CheckYourAnswersController.onPageLoad
-        ))
-      case AffinityGroup.Agent =>
-        Some(sh03AgentBulkRoutes.CheckYourAnswersController.onPageLoad())
-      case _ =>
-        None
+  // The back link and Continue my submission go back to the page the user came from (the role page or CYA)
+  private def cameFrom(from: String, mode: Mode)(implicit request: StcDataRequest[?]): Option[Call] =
+    (request.request.affinityGroup, from) match {
+      case (AffinityGroup.Organisation, FromRole)             => Some(sh03OrgBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(mode))
+      case (AffinityGroup.Organisation, FromCheckYourAnswers) => Some(orgCheckYourAnswers)
+      case (AffinityGroup.Agent, FromRole)                    => Some(sh03AgentBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(mode))
+      case (AffinityGroup.Agent, FromCheckYourAnswers)        => Some(sh03AgentBulkRoutes.CheckYourAnswersController.onPageLoad())
+      case _                                                  => None
     }
 
-  private def templateInstructionsCall(implicit request: StcDataRequest[?]): Option[Call] =
+  // The org CYA page needs the file, so without one the user goes to upload it again
+  private def orgCheckYourAnswers(implicit request: StcDataRequest[?]): Call =
+    request.userAnswers.fileUploadReference.fold(sh03OrgBulkRoutes.TemplateInstructionsController.onPageLoad())(
+      sh03OrgBulkRoutes.CheckYourAnswersController.onPageLoad
+    )
+
+  private def templateInstructions(implicit request: StcDataRequest[?]): Option[Call] =
     request.request.affinityGroup match {
       case AffinityGroup.Organisation => Some(sh03OrgBulkRoutes.TemplateInstructionsController.onPageLoad())
       case AffinityGroup.Agent        => Some(sh03AgentBulkRoutes.TemplateInstructionsController.onPageLoad())
       case _                          => None
     }
+}
+
+object YourFileWillNotBeSavedController {
+  val FromRole: String             = "role"
+  val FromCheckYourAnswers: String = "check-answers"
 }

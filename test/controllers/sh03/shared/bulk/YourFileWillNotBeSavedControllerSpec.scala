@@ -23,6 +23,7 @@ import org.mockito.Mockito.{never, verify, when}
 import org.scalatestplus.mockito.MockitoSugar
 import play.api.Application
 import play.api.inject.bind
+import play.api.mvc.Call
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.AffinityGroup
@@ -32,7 +33,8 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.JourneyRe
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk.routes as sh03AgentBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.bulk.routes as sh03OrgBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, Mode, NormalMode, UserAnswers}
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.{FromCheckYourAnswers, FromRole}
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{ParsedStcRowsRepository, SessionRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.DraftDeletion.InDays
@@ -45,7 +47,8 @@ import scala.concurrent.Future
 
 class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
 
-  private lazy val pageRoute: String   = routes.YourFileWillNotBeSavedController.onPageLoad().url
+  private def pageRoute(from: String = FromCheckYourAnswers, mode: Mode = NormalMode): String =
+    routes.YourFileWillNotBeSavedController.onPageLoad(from, mode).url
   private lazy val submitRoute: String = routes.YourFileWillNotBeSavedController.onSubmit().url
 
   private val fileReference = "file-ref"
@@ -82,12 +85,12 @@ class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
         val application = app(Some(userAnswers), AffinityGroup.Organisation)
 
         running(application) {
-          val result = route(application, FakeRequest(GET, pageRoute)).value
+          val result = route(application, FakeRequest(GET, pageRoute())).value
           val view   = application.injector.instanceOf[YourFileWillNotBeSavedView]
           val model  = YourFileWillNotBeSavedViewModel(InDays(25), sh03OrgBulkRoutes.CheckYourAnswersController.onPageLoad(fileReference))
 
           status(result) mustEqual OK
-          contentAsString(result) mustEqual view(model)(FakeRequest(GET, pageRoute), messages(application)).toString
+          contentAsString(result) mustEqual view(model)(FakeRequest(GET, pageRoute()), messages(application)).toString
         }
       }
 
@@ -95,12 +98,56 @@ class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
         val application = app(Some(userAnswers), AffinityGroup.Agent)
 
         running(application) {
-          val result = route(application, FakeRequest(GET, pageRoute)).value
+          val result = route(application, FakeRequest(GET, pageRoute())).value
           val view   = application.injector.instanceOf[YourFileWillNotBeSavedView]
           val model  = YourFileWillNotBeSavedViewModel(InDays(25), sh03AgentBulkRoutes.CheckYourAnswersController.onPageLoad())
 
           status(result) mustEqual OK
-          contentAsString(result) mustEqual view(model)(FakeRequest(GET, pageRoute), messages(application)).toString
+          contentAsString(result) mustEqual view(model)(FakeRequest(GET, pageRoute()), messages(application)).toString
+        }
+      }
+
+      val cameFromPages: Seq[(String, AffinityGroup, String, Mode, Call)] = Seq(
+        ("organisation role page", AffinityGroup.Organisation, FromRole, NormalMode, sh03OrgBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode)),
+        ("organisation role page in check mode", AffinityGroup.Organisation, FromRole, CheckMode, sh03OrgBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(CheckMode)),
+        ("organisation check your answers page", AffinityGroup.Organisation, FromCheckYourAnswers, NormalMode, sh03OrgBulkRoutes.CheckYourAnswersController.onPageLoad(fileReference)),
+        ("agent role page", AffinityGroup.Agent, FromRole, NormalMode, sh03AgentBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode)),
+        ("agent role page in check mode", AffinityGroup.Agent, FromRole, CheckMode, sh03AgentBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(CheckMode)),
+        ("agent check your answers page", AffinityGroup.Agent, FromCheckYourAnswers, NormalMode, sh03AgentBulkRoutes.CheckYourAnswersController.onPageLoad())
+      )
+
+      cameFromPages.foreach { case (name, affinityGroup, from, mode, cameFrom) =>
+        s"must send the back link and Continue my submission to the $name the user came from" in {
+          val application = app(Some(userAnswers), affinityGroup)
+
+          running(application) {
+            val request = FakeRequest(GET, pageRoute(from, mode))
+            val result  = route(application, request).value
+            val view    = application.injector.instanceOf[YourFileWillNotBeSavedView]
+
+            status(result) mustEqual OK
+            contentAsString(result) mustEqual
+              view(YourFileWillNotBeSavedViewModel(InDays(25), cameFrom))(request, messages(application)).toString
+          }
+        }
+      }
+
+      "must redirect to Journey Recovery when the from parameter is not recognised" in {
+        val application = app(Some(userAnswers), AffinityGroup.Organisation)
+
+        running(application) {
+          val result = route(application, FakeRequest(GET, pageRoute("somewhere-else"))).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
+        }
+      }
+
+      "must return BAD_REQUEST when the from parameter is missing" in {
+        val application = app(Some(userAnswers), AffinityGroup.Organisation)
+
+        running(application) {
+          status(route(application, FakeRequest(GET, "/securities-transfer-charge/bulk-save")).value) mustEqual BAD_REQUEST
         }
       }
 
@@ -111,7 +158,7 @@ class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
         val application = app(Some(userAnswers), AffinityGroup.Organisation, parsedStcRowsRepository, answerPersistenceService, sessionRepository)
 
         running(application) {
-          status(route(application, FakeRequest(GET, pageRoute)).value) mustEqual OK
+          status(route(application, FakeRequest(GET, pageRoute())).value) mustEqual OK
 
           verify(parsedStcRowsRepository, never()).delete(any())
           verify(answerPersistenceService, never()).save(any())(any())
@@ -123,7 +170,7 @@ class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
         val application = app(Some(userAnswers), AffinityGroup.Individual)
 
         running(application) {
-          val result = route(application, FakeRequest(GET, pageRoute)).value
+          val result = route(application, FakeRequest(GET, pageRoute())).value
 
           status(result) mustEqual SEE_OTHER
           redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
@@ -134,7 +181,7 @@ class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
         val application = app(None, AffinityGroup.Organisation)
 
         running(application) {
-          val result = route(application, FakeRequest(GET, pageRoute)).value
+          val result = route(application, FakeRequest(GET, pageRoute())).value
 
           status(result) mustEqual SEE_OTHER
           redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
@@ -171,6 +218,43 @@ class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
 
             verify(sessionRepository).clear(userAnswers.userId)
           }
+        }
+      }
+
+      "must save the draft before deleting the file" in {
+        val parsedStcRowsRepository = mock[ParsedStcRowsRepository]
+        when(parsedStcRowsRepository.delete(any())).thenReturn(Future.unit)
+        val answerPersistenceService = mock[AnswerPersistenceService]
+        when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
+        val sessionRepository = mock[SessionRepository]
+        when(sessionRepository.clear(any())).thenReturn(Future.unit)
+
+        val application = app(Some(userAnswers), AffinityGroup.Organisation, parsedStcRowsRepository, answerPersistenceService, sessionRepository)
+
+        running(application) {
+          status(route(application, FakeRequest(POST, submitRoute)).value) mustEqual SEE_OTHER
+
+          val order = org.mockito.Mockito.inOrder(answerPersistenceService, parsedStcRowsRepository)
+          order.verify(answerPersistenceService).save(any[UserAnswers])(any[HeaderCarrier])
+          order.verify(parsedStcRowsRepository).delete(fileReference)
+        }
+      }
+
+      "must not delete the file or clear the session when saving the draft fails" in {
+        val parsedStcRowsRepository = mock[ParsedStcRowsRepository]
+        val answerPersistenceService = mock[AnswerPersistenceService]
+        when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier]))
+          .thenReturn(Future.failed(new RuntimeException("Failed to save UserAnswers. Status: 500")))
+        val sessionRepository = mock[SessionRepository]
+
+        val application = app(Some(userAnswers), AffinityGroup.Organisation, parsedStcRowsRepository, answerPersistenceService, sessionRepository)
+
+        running(application) {
+          val result = route(application, FakeRequest(POST, submitRoute)).value
+
+          an[RuntimeException] mustBe thrownBy(status(result))
+          verify(parsedStcRowsRepository, never()).delete(any())
+          verify(sessionRepository, never()).clear(any())
         }
       }
 

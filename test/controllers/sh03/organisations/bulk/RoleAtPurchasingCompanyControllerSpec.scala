@@ -31,6 +31,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisatio
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.shared.RoleAtPurchasingCompanyFormProvider
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.FromRole
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.RoleAtPurchasingCompany
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
@@ -186,7 +187,7 @@ class RoleAtPurchasingCompanyControllerSpec extends SpecBase with MockitoSugar {
       }
     }
 
-    "must save the role, keep the fileUploadReference and redirect to Your File Will Not Be Saved with Save and return to dashboard" in {
+    "must save the role, keep the fileUploadReference and redirect to Your File Will Not Be Saved from the role page with Save and return to dashboard" in {
 
       val answerPersistenceService = mock[AnswerPersistenceService]
       when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
@@ -209,7 +210,7 @@ class RoleAtPurchasingCompanyControllerSpec extends SpecBase with MockitoSugar {
         val result = route(application, request).value
 
         status(result) mustEqual SEE_OTHER
-        redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad().url
+        redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromRole, NormalMode).url
 
         val saved = savedAnswers(answerPersistenceService)
         saved.get(BulkRoleAtPurchasingCompanyPage) mustBe Some(validData)
@@ -389,7 +390,7 @@ class RoleAtPurchasingCompanyControllerSpec extends SpecBase with MockitoSugar {
           val result = route(application, request).value
 
           status(result) mustEqual SEE_OTHER
-          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad().url
+          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromRole, NormalMode).url
 
           val saved = savedAnswers(mockAnswerPersistenceService)
           saved.get(BulkRoleAtPurchasingCompanyPage) mustBe None

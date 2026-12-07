@@ -24,6 +24,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.isReturn
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.FromCheckYourAnswers
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.ValidatedStcRow
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.BulkConfirmationDetails
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{Mode, NormalMode, UserAnswers}
@@ -82,7 +83,7 @@ class CheckYourAnswersController @Inject()(
   def onSubmit(): Action[AnyContent] = (stcAuthEnrolled andThen getData andThen requireData).async {
     implicit request =>
       if isReturn(request) then
-        Future.successful(Redirect(sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad()))
+        Future.successful(Redirect(sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromCheckYourAnswers)))
       else {
         val fileUploadRef = request.userAnswers.getFileUploadReference()
 
