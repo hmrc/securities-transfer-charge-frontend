@@ -126,10 +126,14 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
   private val formatter  = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.UK)
 
   private val toSubmissionCreateResponse: UserAnswers => StcTransactionCreateResponse => SubmissionCreateResponse = userAnswers => {
-    case StcTransactionCreateProcessed(body)  => toSubmissionCreateResponseSuccess(userAnswers, body)
-    case _: StcTransactionCreateBusinessError => SubmissionCreateResponseValidationFailure
-    case _                                    => SubmissionCreateResponseFailure
+    case StcTransactionCreateProcessed(body) => toSubmissionCreateResponseSuccess(userAnswers, body)
+    case _                                   => SubmissionCreateResponseFailure
   }
+
+  // The submissions service answers 201 whatever ETMP returns and reports a rejection as a failed charge carrying
+  // ETMP's error code. These are the ETMP business error codes (002, 037, 038, 136); every other code, including the
+  // submissions service's own 500 and INTERNAL_SERVER_ERROR, is treated as a system failure.
+  private val validationErrorCodes: Set[String] = Set("002", "037", "038", "136")
 
   private def toSubmissionCreateResponseSuccess(userAnswers: UserAnswers, processed: StcTransactionCreateProcessedBody): SubmissionCreateResponse = {
     val charges   = processed.charges
@@ -142,7 +146,9 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
         .toMap
 
     if successes.isEmpty then
-      return SubmissionCreateResponseFailure
+      return
+        if failures.exists(f => validationErrorCodes.contains(f.errorCode)) then SubmissionCreateResponseValidationFailure
+        else SubmissionCreateResponseFailure
     end if
 
     val submissionId     = userAnswers.submissionId

@@ -184,10 +184,21 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       }
     }
 
-    "return a validation failure if ETMP returns a business (422) error" in {
-      val resp = StcTransactionCreateBusinessError(StcTransactionCreateBusinessErrorBody("2026-01-01T00:00:00Z", "003", "Invalid"))
-      val service = new EtmpSubmissionServiceImpl(FakeEtmpSubmissionClient(resp))
-      service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs).futureValue mustBe SubmissionCreateResponseValidationFailure
+    List("002", "037", "038", "136").foreach { code =>
+      s"return a validation failure if the single submission is rejected with ETMP business error code $code" in {
+        val resp = StcTransactionCreateProcessed(StcTransactionCreateProcessedBody(List(StcChargeFailure(1, code, "Rejected"))))
+        val service = new EtmpSubmissionServiceImpl(FakeEtmpSubmissionClient(resp))
+        service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs).futureValue mustBe SubmissionCreateResponseValidationFailure
+        service.submitSingleSh03(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs).futureValue mustBe SubmissionCreateResponseValidationFailure
+      }
+    }
+
+    List("500", "INTERNAL_SERVER_ERROR", "400", "401", "404").foreach { code =>
+      s"return a system failure if the single submission is rejected with code $code" in {
+        val resp = StcTransactionCreateProcessed(StcTransactionCreateProcessedBody(List(StcChargeFailure(1, code, "Failed"))))
+        val service = new EtmpSubmissionServiceImpl(FakeEtmpSubmissionClient(resp))
+        service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs).futureValue mustBe SubmissionCreateResponseFailure
+      }
     }
 
     "return a system failure if ETMP returns a bad request (400)" in {
