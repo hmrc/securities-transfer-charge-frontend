@@ -131,9 +131,10 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
   }
 
   // The submissions service answers 201 whatever ETMP returns and reports a rejection as a failed charge carrying
-  // ETMP's error code. These are the ETMP business error codes (002, 037, 038, 136); every other code, including the
-  // submissions service's own 500 and INTERNAL_SERVER_ERROR, is treated as a system failure.
-  private val validationErrorCodes: Set[String] = Set("002", "037", "038", "136")
+  // ETMP's error code. These are the ETMP business error codes that mean the submission was invalid (002, 037, 038).
+  // Every other code is treated as a system failure, including the submissions service's own 500 and
+  // INTERNAL_SERVER_ERROR and 136 (duplicate transaction), which is still to be decided (STOSB-2868).
+  private val validationErrorCodes: Set[String] = Set("002", "037", "038")
 
   private def toSubmissionCreateResponseSuccess(userAnswers: UserAnswers, processed: StcTransactionCreateProcessedBody): SubmissionCreateResponse = {
     val charges   = processed.charges

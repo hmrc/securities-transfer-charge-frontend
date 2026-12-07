@@ -184,7 +184,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       }
     }
 
-    List("002", "037", "038", "136").foreach { code =>
+    List("002", "037", "038").foreach { code =>
       s"return a validation failure if the single submission is rejected with ETMP business error code $code" in {
         val resp = StcTransactionCreateProcessed(StcTransactionCreateProcessedBody(List(StcChargeFailure(1, code, "Rejected"))))
         val service = new EtmpSubmissionServiceImpl(FakeEtmpSubmissionClient(resp))
@@ -193,7 +193,7 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
       }
     }
 
-    List("500", "INTERNAL_SERVER_ERROR", "400", "401", "404").foreach { code =>
+    List("500", "INTERNAL_SERVER_ERROR", "136", "400", "401", "404").foreach { code =>
       s"return a system failure if the single submission is rejected with code $code" in {
         val resp = StcTransactionCreateProcessed(StcTransactionCreateProcessedBody(List(StcChargeFailure(1, code, "Failed"))))
         val service = new EtmpSubmissionServiceImpl(FakeEtmpSubmissionClient(resp))
