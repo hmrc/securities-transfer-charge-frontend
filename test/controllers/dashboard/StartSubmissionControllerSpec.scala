@@ -22,9 +22,7 @@ import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.routes as sh03Routes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.routes as stfAgentRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.routes as stfIndividualRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.organisations.routes as stfOrganisationRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.routes as stfSharedRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes as frontendRoutes
 
 class StartSubmissionControllerSpec extends SpecBase {
@@ -37,7 +35,7 @@ class StartSubmissionControllerSpec extends SpecBase {
 
     "startStf" - {
 
-      "must redirect an Individual to the individual STF journey" in {
+      "must redirect an Individual to the STF before you start page" in {
 
         val application = applicationBuilder().build()
 
@@ -51,11 +49,11 @@ class StartSubmissionControllerSpec extends SpecBase {
 
           status(result) mustEqual SEE_OTHER
 
-          redirectLocation(result) mustBe Some(stfIndividualRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad().url)
+          redirectLocation(result) mustBe Some(stfSharedRoutes.BeforeYouStartController.onPageLoad().url)
         }
       }
 
-      "must redirect an Agent to the agent STF journey" in {
+      "must redirect an Agent to the STF before you start page" in {
 
         val application = applicationBuilder(affinityGroup = AffinityGroup.Agent).build()
 
@@ -67,11 +65,11 @@ class StartSubmissionControllerSpec extends SpecBase {
 
           status(result) mustEqual SEE_OTHER
 
-          redirectLocation(result) mustBe Some(stfAgentRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad().url)
+          redirectLocation(result) mustBe Some(stfSharedRoutes.BeforeYouStartController.onPageLoad().url)
         }
       }
 
-      "must redirect an Organisation to the organisation STF journey" in {
+      "must redirect an Organisation to the STF before you start page" in {
 
         val application = applicationBuilder(affinityGroup = AffinityGroup.Organisation).build()
 
@@ -83,7 +81,7 @@ class StartSubmissionControllerSpec extends SpecBase {
 
           status(result) mustEqual SEE_OTHER
 
-          redirectLocation(result) mustBe Some(stfOrganisationRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad().url)
+          redirectLocation(result) mustBe Some(stfSharedRoutes.BeforeYouStartController.onPageLoad().url)
         }
       }
     }

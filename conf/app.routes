@@ -314,6 +314,9 @@ POST       /stf/agent/bulk/add-reference                   uk.gov.hmrc.securitie
 GET        /stf/agent/bulk/change/add-reference            uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.bulk.AgentReferenceController.onPageLoad(mode: Mode = CheckMode, reference: String)
 POST       /stf/agent/bulk/change/add-reference            uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.bulk.AgentReferenceController.onSubmit(mode: Mode = CheckMode)
 
+GET        /stf/before-you-start                           uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.BeforeYouStartController.onPageLoad()
+POST       /stf/before-you-start                           uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.BeforeYouStartController.onSubmit()
+
 GET        /sh03/before-you-start                          uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.BeforeYouStartController.onPageLoad()
 POST       /sh03/before-you-start                          uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.BeforeYouStartController.onSubmit()
 
