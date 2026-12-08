@@ -22,14 +22,14 @@ import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.JourneyRecoveryController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.isReturn
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.shared.RoleAtPurchasingCompanyFormProvider
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.FromRole
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.RoleAtPurchasingCompany
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{Mode, UserAnswers}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{Mode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkRoleAtPurchasingCompanyPage
-import uk.gov.hmrc.securitiestransferchargefrontend.repositories.SessionRepository
 import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.agents.bulk.RoleAtPurchasingCompanyView
 
@@ -46,8 +46,7 @@ class RoleAtPurchasingCompanyController @Inject()(
                                                    formProvider: RoleAtPurchasingCompanyFormProvider,
                                                    val controllerComponents: MessagesControllerComponents,
                                                    view: RoleAtPurchasingCompanyView,
-                                                   answerPersistenceService: AnswerPersistenceService,
-                                                   sessionRepository: SessionRepository
+                                                   answerPersistenceService: AnswerPersistenceService
                                                  )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
   private def form(implicit request: StcDataRequest[_]) =
@@ -87,11 +86,18 @@ class RoleAtPurchasingCompanyController @Inject()(
             case Some(_) if value.role == RoleAtPurchasingCompany.unsupportedRole =>
               removeRoleAndRedirect
 
+            // The file is only dropped if the user confirms Return to dashboard on the next page
+            case Some(_) if isReturn(request) =>
+              for {
+                updatedAnswers <- Future.fromTry(request.userAnswers.set(BulkRoleAtPurchasingCompanyPage, value))
+                _              <- answerPersistenceService.save(updatedAnswers)
+              } yield Redirect(sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromRole, mode))
+
             case Some(_) =>
               for {
                 updatedAnswers <- Future.fromTry(request.userAnswers.set(BulkRoleAtPurchasingCompanyPage, value))
-                _ <- answerPersistenceService.save(updatedAnswers)
-                nextPage <- navigator.nextPage(BulkRoleAtPurchasingCompanyPage, mode, updatedAnswers, isReturn(request))
+                _              <- answerPersistenceService.save(updatedAnswers)
+                nextPage       <- navigator.nextPage(BulkRoleAtPurchasingCompanyPage, mode, updatedAnswers)
               } yield Redirect(nextPage)
 
             case None =>
@@ -101,15 +107,14 @@ class RoleAtPurchasingCompanyController @Inject()(
       )
   }
 
-  private def clearReferenceIfReturning(userAnswers: UserAnswers)(implicit request: StcDataRequest[AnyContent]): UserAnswers =
-    if (isReturn(request)) userAnswers.clearFileUploadReference() else userAnswers
-
-  private def removeRoleAndRedirect(implicit request: StcDataRequest[AnyContent]): Future[Result] = {
-    val cannotSubmitPage = routes.CannotSubmitFormErrorController.onPageLoad()
+  // The role is removed either way. Save and return goes to the 'Your file will not be saved' page,
+  // so the file is only dropped if the user confirms Return to dashboard there.
+  private def removeRoleAndRedirect(implicit request: StcDataRequest[AnyContent]): Future[Result] =
     for {
       updatedAnswers <- Future.fromTry(request.userAnswers.remove(BulkRoleAtPurchasingCompanyPage))
-      _              <- answerPersistenceService.save(clearReferenceIfReturning(updatedAnswers.setNextPage(cannotSubmitPage)))
-      _              <- if (isReturn(request)) sessionRepository.clear(updatedAnswers.userId) else Future.unit
-    } yield Redirect(if (isReturn(request)) dashboardRoutes.DashboardController.onPageLoad() else cannotSubmitPage)
-  }
+      _              <- answerPersistenceService.save(updatedAnswers.setNextPage(routes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode)))
+    } yield Redirect(
+      if isReturn(request) then sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromRole, NormalMode)
+      else routes.CannotSubmitFormErrorController.onPageLoad()
+    )
 }

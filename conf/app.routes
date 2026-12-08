@@ -17,7 +17,8 @@ GET        /cant-access-page                              uk.gov.hmrc.securities
 
 
 GET        /bulk/change-file                                uk.gov.hmrc.securitiestransferchargefrontend.controllers.ChangeFileCheckController.onPageLoad()
-GET        /bulk/file-not-saved                             uk.gov.hmrc.securitiestransferchargefrontend.controllers.YourFileWillNotBeSavedController.onPageLoad()
+GET        /bulk-save                                       uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.onPageLoad(from: String, mode: Mode ?= NormalMode)
+POST       /bulk-save                                       uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.onSubmit()
 
 GET        /submissions                                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.SubmissionsController.onPageLoad(draftsPage: Option[Int] ?= None, readyToPayPage: Option[Int] ?= None, overduePage: Option[Int] ?= None, recentPage: Option[Int] ?= None)
 
@@ -512,8 +513,8 @@ GET        /submission-details/:submissionId/transfer-$transferNumber<[0-9]+>/pa
 
 GET        /draft-submission/:submissionId                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DraftController.onPageLoad(submissionId: String)
 
-GET        /draft-submission/delete/:submissionId                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DeleteDraftController.onPageLoad(submissionId: String)
-POST       /draft-submission/delete/:submissionId                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DeleteDraftController.onSubmit(submissionId: String)
+GET        /draft-submission/:submissionId/delete-draft                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DeleteDraftController.onPageLoad(submissionId: String)
+POST       /draft-submission/:submissionId/delete-draft                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DeleteDraftController.onSubmit(submissionId: String)
 
 # Payment Journey Routes
 GET        /dashboard/submissions/:submissionId/pay                                                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.pay.PaymentController.startPayment(submissionId: String)
