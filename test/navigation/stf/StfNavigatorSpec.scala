@@ -22,7 +22,7 @@ import org.mockito.Mockito.when
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatestplus.mockito.MockitoSugar.mock
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardroutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.routes as stfSharedRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.routes as individualRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.single.routes as individualSingleRoutes
@@ -325,9 +325,9 @@ class StfNavigatorSpec extends SpecBase with ScalaFutures {
         result mustBe individualRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad()
       }
 
-      "must go from the HowToNotifyAboutSecuritiesTransferPage to SubmissionsDashboard" in {
+      "must go from the HowToNotifyAboutSecuritiesTransferPage to BeforeYouStart" in {
         val result = navigator.previousPage(HowToNotifyAboutSecuritiesTransferPage, NormalMode, emptyUserAnswers)
-        result mustBe dashboardroutes.DashboardController.onPageLoad()
+        result mustBe stfSharedRoutes.BeforeYouStartController.onPageLoad()
       }
     }
 

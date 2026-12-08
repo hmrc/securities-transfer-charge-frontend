@@ -1565,3 +1565,15 @@ agent.transferDetails.sh03.minimumAmountPaid = Minimum amount paid for the share
 
 paidCharges.title = Paid charges
 paidCharges.heading = Paid charges
+
+stf.beforeYouStart.title = Before you start
+stf.beforeYouStart.caption = Tell us about a securities transfer
+stf.beforeYouStart.heading = Before you start
+stf.beforeYouStart.p1 = Use this online service to report a securities transfer and pay any tax due. You do not need to send us a stock transfer form.
+stf.beforeYouStart.p2 = How to report a transfer:
+individual.stf.beforeYouStart.step1 = Tell us about the securities being transferred. This includes how much you paid (the consideration), the type of securities and if you’re applying for a relief.
+org.stf.beforeYouStart.step1 = Tell us about the seller and the securities being transferred. This includes the consideration, type of securities and if the business is applying for a relief.
+agent.stf.beforeYouStart.step1 = Tell us about the buyer, seller, and the securities. This includes the consideration, type of securities and if the buyer is applying for a relief.
+stf.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point.
+stf.beforeYouStart.p3 = Once your payment has been processed, a transfer reference number will be generated for each transfer. Use this to confirm the transfers have been reported to HMRC and the tax paid.
+sh03.beforeYouStart.p4 = You do not need to tell us about transfers where the company is a Qualifying Asset Holding Company, and the conditions for exemption are met.
