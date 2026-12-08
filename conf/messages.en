@@ -1577,4 +1577,3 @@ org.stf.beforeYouStart.step1 = Tell us about the seller and the securities being
 agent.stf.beforeYouStart.step1 = Tell us about the buyer, seller, and the securities. This includes the consideration, type of securities and if the buyer is applying for a relief.
 stf.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point.
 stf.beforeYouStart.p3 = Once your payment has been processed, a transfer reference number will be generated for each transfer. Use this to confirm the transfers have been reported to HMRC and the tax paid.
-sh03.beforeYouStart.p4 = You do not need to tell us about transfers where the company is a Qualifying Asset Holding Company, and the conditions for exemption are met.
