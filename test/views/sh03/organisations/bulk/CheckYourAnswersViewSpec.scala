@@ -21,7 +21,7 @@ import org.jsoup.nodes.Document
 import play.api.Application
 import play.api.mvc.Call
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.bulk.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.YourFileWillNotBeSavedController
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.fileUpload.routes as fileUploadRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.sh03.organisations.bulk.{CheckYourAnswersViewModel, Sh03Transfer}
@@ -220,8 +220,12 @@ class CheckYourAnswersViewSpec extends ViewBaseSpec {
       saveAndReturnButton.hasClass("govuk-button--secondary") mustBe true
     }
 
-    "should have the correct save and return href" in {
-      view().select(".govuk-button").get(1).attr("href") mustBe YourFileWillNotBeSavedController.onPageLoad().url
+    "should post the save and return button with the form rather than linking to another page" in {
+      val saveAndReturnButton = view().select(".govuk-button").get(1)
+
+      saveAndReturnButton.tagName() mustBe "button"
+      saveAndReturnButton.attr("name") mustBe saveAndReturnButtonName
+      saveAndReturnButton.hasAttr("href") mustBe false
     }
 
     "should have the correct back link" in {
