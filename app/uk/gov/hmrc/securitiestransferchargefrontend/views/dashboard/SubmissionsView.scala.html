@@ -27,20 +27,35 @@
     layout: templates.Layout,
     govukBreadcrumbs: GovukBreadcrumbs,
     govukTable: GovukTable,
+    govukNotificationBanner: GovukNotificationBanner,
     pagination: Pagination
 )
 
-@(submissions: SubmissionsViewModel)(implicit request: Request[_], messages: Messages)
+@(submissions: SubmissionsViewModel, deletedDraftId: Option[String] = None)(implicit request: Request[_], messages: Messages)
+
+@deletedDraftBanner(submissionId: String) = {
+    <h3 class="govuk-notification-banner__heading">@messages("submissions.draftDeleted.banner.heading", submissionId)</h3>
+}
 
 @layout(pageTitle = s"${messages("submissions.title")} - ${messages("reportAndPay.title")} - ${messages("site.govuk")}", mainContentLayout = Some(TemplateOverrides.noMainContentLayout), showBackLink = false) {
 
     @govukBreadcrumbs(
         Breadcrumbs(items = Seq(
-                BreadcrumbsItem(content = Text(messages("breadcrumbs.dashboard")), href = Some(routes.DashboardController.onPageLoad().url)),
-                BreadcrumbsItem(content = Text(messages("breadcrumbs.submissions")), href = Some("#"))
+                BreadcrumbsItem(content = Text(messages("breadcrumbs.dashboard")), href = Some(routes.DashboardController.onPageLoad().url))
             )
         )
     )
+
+    @deletedDraftId.map { submissionId =>
+        @govukNotificationBanner(
+            NotificationBanner(
+                title = Text(messages("submissions.draftDeleted.banner.title")),
+                content = HtmlContent(deletedDraftBanner(submissionId)),
+                bannerType = Some("success"),
+                role = Some("alert")
+            )
+        )
+    }
 
     <h1 class="govuk-heading-l">
         @messages("submissions.caption")

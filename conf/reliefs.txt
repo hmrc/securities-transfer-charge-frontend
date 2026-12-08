@@ -1,15 +1,14 @@
-Charities Relief, 100
-Demutualisation of Insurance Companies, 100
-Financial Institutions in Resolution Exemption, 100
 Group Relief, 100
-Growth Market Exemption, 100
-Hybrid Capital Instruments, 100
-Intermediary Relief, 100
-Insolvency/Bankruptcy Relief, 100
-Maintenance Funds for Historic Buildings, 100
-PISCES, 100
+Maintenance Funds for Historic Buildings exemption, 100
+Transfers to Charities etc exemption, 100
+Stock loans and repos exemption, 100
+Intermediaries Relief, 100
+Resolution of Financial Institutions Exemption, 100
+Recognised Growth Markets Exemption, 100
+Hybrid Capital Instruments exemption, 100
+New UK Listings Exemption, 100
+Demergers Exemption, 100
+Insertion of new holding company exemption, 100
+Stock loans and repos: return prevented by insolvency exemption, 100
+PISCES exemption, 100
 Qualifying Asset Holding Companies Relief, 100
-Reconstruction & Acquisition Relief, 100
-Share Incentive Plans, 100
-Stock borrowing and repurchase arrangements, 100
-UK Listing Relief, 100

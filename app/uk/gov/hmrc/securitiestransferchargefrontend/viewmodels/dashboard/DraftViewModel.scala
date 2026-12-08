@@ -33,7 +33,25 @@ object DraftDeletion {
 
   private val timeFormatter = DateTimeFormatter.ofPattern("h:mma", Locale.UK)
 
-  private def formatTime(time: LocalTime): String = time.format(timeFormatter).toLowerCase(Locale.UK)
+  private val ukZone: ZoneId = ZoneId.of("Europe/London")
+
+  def formatTime(time: LocalTime): String = time.format(timeFormatter).toLowerCase(Locale.UK)
+
+  /*
+   * How long is left before a draft is deleted, counted in whole UK calendar days.
+   * Shared by the draft page and the SH03 bulk 'Your file will not be saved' page.
+   */
+  def from(userAnswers: UserAnswers, clock: Clock, draftTtlDays: Int): DraftDeletion = {
+    val deletionAt = userAnswers.createdAt.plus(draftTtlDays.toLong, ChronoUnit.DAYS).atZone(ukZone)
+    val today      = LocalDate.now(clock.withZone(ukZone))
+    val daysLeft   = ChronoUnit.DAYS.between(today, deletionAt.toLocalDate)
+
+    daysLeft match {
+      case d if d <= 0 => Today(deletionAt.toLocalTime)
+      case 1           => Tomorrow(deletionAt.toLocalTime)
+      case d           => InDays(d)
+    }
+  }
 
   final case class InDays(days: Long) extends DraftDeletion {
     def message(implicit messages: Messages): String = messages("draft.deletion.p1", days)
@@ -56,8 +74,6 @@ case class DraftViewModel(
 
 object DraftViewModel {
 
-  private val ukZone: ZoneId      = ZoneId.of("Europe/London")
-
   def build(userAnswers: UserAnswers, affinityKey: String, clock: Clock, draftTtlDays: Int)(implicit messages: Messages): DraftViewModel =
     DraftViewModel(
       deletion     = deletion(userAnswers, clock, draftTtlDays),
@@ -66,15 +82,6 @@ object DraftViewModel {
                        .filter { case (_, summaryList) => summaryList.rows.nonEmpty }
     )
 
-  private[dashboard] def deletion(userAnswers: UserAnswers, clock: Clock, draftTtlDays: Int): DraftDeletion = {
-    val deletionAt = userAnswers.createdAt.plus(draftTtlDays.toLong, ChronoUnit.DAYS).atZone(ukZone)
-    val today      = LocalDate.now(clock.withZone(ukZone))
-    val daysLeft   = ChronoUnit.DAYS.between(today, deletionAt.toLocalDate)
-
-    daysLeft match {
-      case d if d <= 0 => DraftDeletion.Today(deletionAt.toLocalTime)
-      case 1           => DraftDeletion.Tomorrow(deletionAt.toLocalTime)
-      case d           => DraftDeletion.InDays(d)
-    }
-  }
+  private[dashboard] def deletion(userAnswers: UserAnswers, clock: Clock, draftTtlDays: Int): DraftDeletion =
+    DraftDeletion.from(userAnswers, clock, draftTtlDays)
 }

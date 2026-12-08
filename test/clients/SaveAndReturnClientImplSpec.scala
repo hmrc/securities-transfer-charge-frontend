@@ -24,7 +24,7 @@ import org.scalatest.matchers.should.Matchers.*
 import org.scalatestplus.mockito.MockitoSugar.mock
 import uk.gov.hmrc.http.HttpReads.Implicits.*
 import uk.gov.hmrc.http.client.{HttpClientV2, RequestBuilder}
-import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse}
+import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse, UpstreamErrorResponse}
 import uk.gov.hmrc.securitiestransferchargefrontend.clients.SaveAndReturnClientImpl
 import uk.gov.hmrc.securitiestransferchargefrontend.config.{FrontendAppConfig, SaveAndReturnRetrievalType}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId, UserId}
@@ -63,6 +63,9 @@ class SaveAndReturnClientImplSpec extends SpecBase {
       .thenReturn(mockRequestBuilder)
 
     when(mockHttp.get(any[URL])(any[HeaderCarrier]))
+      .thenReturn(mockRequestBuilder)
+
+    when(mockHttp.delete(any[URL])(any[HeaderCarrier]))
       .thenReturn(mockRequestBuilder)
 
     when(mockRequestBuilder.withBody(any())(any(), any(), any()))
@@ -147,6 +150,35 @@ class SaveAndReturnClientImplSpec extends SpecBase {
         val result = client.getDraftSummaries(testUserId, testGroupId)
 
         result.failed.futureValue mustBe exception
+      }
+    }
+
+    "deleteDraft" - {
+
+      "return Unit when the draft is deleted" in new TestSetup {
+        when(mockRequestBuilder.execute[HttpResponse])
+          .thenReturn(Future.successful(HttpResponse(204, "")))
+
+        client.deleteDraft(testSubmissionId).futureValue shouldBe()
+      }
+
+      "fail the future with an UpstreamErrorResponse when a non-204 status is returned" in new TestSetup {
+        when(mockRequestBuilder.execute[HttpResponse])
+          .thenReturn(Future.successful(HttpResponse(500, "")))
+
+        val error = client.deleteDraft(testSubmissionId).failed.futureValue
+
+        error mustBe an[UpstreamErrorResponse]
+        error.asInstanceOf[UpstreamErrorResponse].statusCode mustBe 500
+      }
+
+      "fail the future when the HTTP call fails" in new TestSetup {
+        val exception = new RuntimeException("connection failed")
+
+        when(mockRequestBuilder.execute[HttpResponse])
+          .thenReturn(Future.failed(exception))
+
+        client.deleteDraft(testSubmissionId).failed.futureValue mustBe exception
       }
     }
   }

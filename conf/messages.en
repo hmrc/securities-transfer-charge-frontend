@@ -981,10 +981,11 @@ sh03.section.name =  Share buyback (SH03)
 submissionsDashboard.sh03.button = start sh03
 sh03.beforeYouStart.title = Before you start
 sh03.beforeYouStart.heading = Before you start
-sh03.beforeYouStart.p1 = Use this service to submit details about a purchase of a limited company’s own shares, and pay the charges due.
-sh03.beforeYouStart.p2 = You can use this online service to tell us about the purchase, instead of the Companies House SH03 form.
-sh03.beforeYouStart.p3 = Once you have submitted details about the purchase you will get a printable confirmation including the transfer reference number, which can be sent to Companies House.
-sh03.beforeYouStart.p4 = You do not need to tell us about transfers where the company is a Qualifying Asset Holding Company, and the conditions for exemption are met.
+sh03.beforeYouStart.p1 = Use this online service to report the purchase of a limited company’s own shares. You do not need to send us a Companies House SH03 form. You also do not need to report the purchase if the company is a Qualifying Asset Holding Company and the conditions for exemption are met.
+sh03.beforeYouStart.p2 = How to report a purchase or share buyback:
+sh03.beforeYouStart.step1 = Tell us about the company, the consideration, and if the company is applying for a relief.
+sh03.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point.
+sh03.beforeYouStart.p3 = Once your payment has been processed, a transfer reference number will be generated for each purchase of shares. Use this to confirm the buyback has been reported to HMRC and the tax paid.
 
 agent.sh03.agentReference.hint = You can add a reference for your own records and to help you find this transfer later. It will not be used by HMRC
 
@@ -1378,11 +1379,12 @@ checkYourAnswers.sh03.bulk.taxDue.section.taxDue.heading = Tax due
 
 yourFileWillNotBeSaved.title = Your file will not be saved
 yourFileWillNotBeSaved.heading = Your file will not be saved
-
-fileUpload.saveAndReturn.title = Your uploaded file will not be saved
-fileUpload.saveAndReturn.heading = Your uploaded file will not be saved
-fileUpload.saveAndReturn.guidance1 = The file you have uploaded will not be saved if you return to the dashboard.
-fileUpload.saveAndReturn.guidance2 = All other answers will be saved [add additional guidance here]
+yourFileWillNotBeSaved.p1 = The rest of your submission will be saved as a draft, but you will need to upload your file again before submitting.
+yourFileWillNotBeSaved.availableFor = Your draft will be available to edit for {0} days.
+yourFileWillNotBeSaved.availableUntilTomorrow = Your draft will be available to edit until {0} tomorrow.
+yourFileWillNotBeSaved.availableUntilToday = Your draft will be available to edit until {0} today.
+yourFileWillNotBeSaved.returnToDashboard = Return to dashboard
+yourFileWillNotBeSaved.continue = Continue my submission
 
 dashboard.title = Dashboard
 dashboard.caption = Dashboard
@@ -1410,6 +1412,8 @@ submissions.overdue.panel.heading = Overdue
 submissions.recentSubmissions.body = Displaying submissions from the last 18 months.
 submissions.noRecentSubmissions = You have no submissions from the last 18 months.
 submissions.noDraftSubmissions = You have no draft submissions.
+submissions.draftDeleted.banner.title = Success
+submissions.draftDeleted.banner.heading = Draft submission {0} has been deleted.
 submissions.noReadyToPaySubmissions = You have no ready to pay submissions.
 submissions.noOverdueSubmissions = You have no overdue submissions.
 
@@ -1509,6 +1513,11 @@ draft.fileDetails.heading = File details
 draft.continueSubmission = Continue submission
 draft.deleteDraft = Delete draft
 draft.title = Draft of submission {0}
+deleteDraft.title = Are you sure you want to delete this draft?
+deleteDraft.heading = Are you sure you want to delete this draft?
+deleteDraft.p1 = Submission {0} will be permanently deleted. You cannot undo this.
+deleteDraft.yes = Yes, delete draft
+deleteDraft.no = No, keep draft
 draft.fileDetails.fileName.key = File name
 draft.fileDetails.fileName.value = No file uploaded
 
@@ -1557,6 +1566,10 @@ agent.transferDetails.sh03.minimumAmountPaid = Minimum amount paid for the share
 
 paidCharges.title = Paid charges
 paidCharges.heading = Paid charges
+paidCharges.breadcrumb.transfer = Transfer {0}
+paidCharges.table.chargeType = Charge type
+paidCharges.table.amountPaid = Amount paid
+paidCharges.returnToTransfer = Return to Transfer {0}
 
 submissionProcessingError.title = Your submission was not processed
 submissionProcessingError.heading = Your submission was not processed

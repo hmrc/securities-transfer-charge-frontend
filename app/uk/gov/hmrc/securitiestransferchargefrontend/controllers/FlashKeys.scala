@@ -1,4 +1,4 @@
-@*
+/*
  * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,22 +12,11 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- *@
+ */
 
-@import uk.gov.hmrc.securitiestransferchargefrontend.views.html.templates
+package uk.gov.hmrc.securitiestransferchargefrontend.controllers
 
-@this(
-        layout: templates.Layout,
-        govukButton: GovukButton
-)
-
-@()(implicit request: Request[_], messages: Messages)
-
-@layout(pageTitle = titleNoForm(messages("fileUpload.saveAndReturn.title"))) {
-
-    <h1 class="govuk-heading-xl">@messages("fileUpload.saveAndReturn.heading")</h1>
-
-    <p class="govuk-body">@messages("fileUpload.saveAndReturn.guidance1")</p>
-    <p class="govuk-body">@messages("fileUpload.saveAndReturn.guidance2")</p>
-
+/** Keys for values passed between requests in the Play flash scope. */
+object FlashKeys {
+  val DeletedDraftSubmissionId: String = "deletedDraftSubmissionId"
 }
