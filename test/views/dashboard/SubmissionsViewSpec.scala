@@ -70,7 +70,6 @@ class SubmissionsViewSpec extends ViewBaseSpec {
     val caption: String = messages("submissions.caption")
 
     val dashboardBreadcrumb: String = messages("breadcrumbs.dashboard")
-    val submissionsBreadcrumb: String = messages("breadcrumbs.submissions")
 
     val recentHeading: String = messages("submissions.recentSubmissions.panel.heading")
     val draftsHeading: String = messages("submissions.drafts.panel.heading")
@@ -107,8 +106,8 @@ class SubmissionsViewSpec extends ViewBaseSpec {
         doc.select(".govuk-heading-l").text() mustBe ExpectedContent.caption
       }
 
-      "have two breadcrumb items" in {
-        breadcrumbs.size() mustBe 2
+      "have only the dashboard breadcrumb" in {
+        breadcrumbs.size() mustBe 1
       }
 
       "have the dashboard breadcrumb as a link" in {
