@@ -77,10 +77,17 @@ class PaidChargesViewSpec extends ViewBaseSpec {
     "show a table of the paid charges only" in {
       val doc = view()
       doc.select("thead th").asScala.map(_.text) mustBe Seq("Charge type", "Amount paid")
-      doc.select("tbody tr").asScala.map(_.select("td").asScala.map(_.text).toSeq) mustBe Seq(
+      doc.select("tbody tr").asScala.map(_.select("th, td").asScala.map(_.text).toSeq) mustBe Seq(
         Seq("Tax on transfer", "£123.45"),
         Seq("Late filing penalty", "£123.45")
       )
+    }
+
+    "show each charge type as a bold row header" in {
+      val headers = view().select("tbody tr > :first-child").asScala.toSeq
+      headers.map(_.tagName) mustBe Seq("th", "th")
+      headers.map(_.attr("scope")) mustBe Seq("row", "row")
+      headers.foreach(_.hasClass("govuk-table__header") mustBe true)
     }
 
     "have a link back to the transfer" in {

@@ -64,7 +64,8 @@ object PaidChargesViewModel {
           HeadCell(content = Text(messages("paidCharges.table.chargeType"))),
           HeadCell(content = Text(messages("paidCharges.table.amountPaid")), format = Some("numeric"))
         )),
-        rows = rows
+        rows = rows,
+        firstCellIsHeader = true
       )
     )
   }
