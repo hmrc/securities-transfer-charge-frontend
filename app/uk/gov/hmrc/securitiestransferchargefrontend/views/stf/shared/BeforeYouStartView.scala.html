@@ -26,7 +26,9 @@
 
 @(affinityKey: String)(implicit request: Request[_], messages: Messages)
 
-@layout(pageTitle = titleNoForm(messages("stf.beforeYouStart.title"), Some(messages("stf.beforeYouStart.caption"))), backLinkUrl = Some(routes.DashboardController.onPageLoad().url)) {
+@layout(
+    pageTitle = s"${messages("stf.beforeYouStart.title")} - ${messages("stf.beforeYouStart.caption")} - ${messages("stf.beforeYouStart.serviceName")} - ${messages("site.govuk")}",
+    backLinkUrl = Some(routes.DashboardController.onPageLoad().url)) {
 
     <span class="govuk-caption-l">@messages("stf.beforeYouStart.caption")</span>
 

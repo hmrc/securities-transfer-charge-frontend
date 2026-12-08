@@ -1568,6 +1568,7 @@ paidCharges.heading = Paid charges
 
 stf.beforeYouStart.title = Before you start
 stf.beforeYouStart.caption = Tell us about a securities transfer
+stf.beforeYouStart.serviceName = Securities Transfers Charge
 stf.beforeYouStart.heading = Before you start
 stf.beforeYouStart.p1 = Use this online service to report a securities transfer and pay any tax due. You do not need to send us a stock transfer form.
 stf.beforeYouStart.p2 = How to report a transfer:

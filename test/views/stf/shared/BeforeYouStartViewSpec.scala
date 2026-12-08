@@ -62,7 +62,7 @@ class BeforeYouStartViewSpec extends ViewBaseSpec {
         val doc = view(affinityKey)
 
         "must have the correct title" in {
-          doc.title mustBe ExpectedContent.title.replace("Securities Transfers Charge", messages("service.name"))
+          doc.title mustBe ExpectedContent.title
         }
 
         "must have the correct caption" in {
