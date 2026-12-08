@@ -136,6 +136,10 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
   // INTERNAL_SERVER_ERROR and 136 (duplicate transaction), which is still to be decided (STOSB-2868).
   private val validationErrorCodes: Set[String] = Set("002", "037", "038")
 
+  // Codes that are expected to lead to a system failure. Any other code is unexpected and is logged as an error, so that
+  // a new ETMP code does not go unnoticed.
+  private val knownSystemFailureCodes: Set[String] = Set("500", "INTERNAL_SERVER_ERROR", "136", "400")
+
   private def toSubmissionCreateResponseSuccess(userAnswers: UserAnswers, processed: StcTransactionCreateProcessedBody): SubmissionCreateResponse = {
     val charges   = processed.charges
     val successes = charges.collect(getStcChargeSuccess)
@@ -147,6 +151,7 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
         .toMap
 
     if successes.isEmpty then
+      logRejection(userAnswers, failures)
       return
         if failures.exists(f => validationErrorCodes.contains(f.errorCode)) then SubmissionCreateResponseValidationFailure
         else SubmissionCreateResponseFailure
@@ -163,6 +168,13 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
       SubmissionCreateResponseSuccess(submissionId, utrn, chargeReferences, taxDue, paymentDueBy, agentReference)
     else
       SubmissionCreateResponsePartialFailure(submissionId, chargeReferences, failedRecords, taxDue, paymentDueBy, agentReference)
+  }
+
+  private def logRejection(userAnswers: UserAnswers, failures: Seq[StcChargeFailure]): Unit = {
+    val codes = failures.map(_.errorCode).distinct
+    val summary = s"Submission ${userAnswers.submissionId} was rejected with error code(s) ${codes.mkString(", ")}"
+    if codes.forall(c => validationErrorCodes.contains(c) || knownSystemFailureCodes.contains(c)) then logger.warn(summary)
+    else logger.error(s"$summary, which is not a code we expect")
   }
 
   private val getStcChargeFailure: PartialFunction[StcCharge, StcChargeFailure] = {
