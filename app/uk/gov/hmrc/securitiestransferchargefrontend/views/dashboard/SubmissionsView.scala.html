@@ -41,8 +41,7 @@
 
     @govukBreadcrumbs(
         Breadcrumbs(items = Seq(
-                BreadcrumbsItem(content = Text(messages("breadcrumbs.dashboard")), href = Some(routes.DashboardController.onPageLoad().url)),
-                BreadcrumbsItem(content = Text(messages("breadcrumbs.submissions")), href = Some("#"))
+                BreadcrumbsItem(content = Text(messages("breadcrumbs.dashboard")), href = Some(routes.DashboardController.onPageLoad().url))
             )
         )
     )
