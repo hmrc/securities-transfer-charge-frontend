@@ -18,6 +18,7 @@ package controllers.dashboard
 
 import base.Fixtures.{drafts, overdue, readyToPay}
 import base.SpecBase
+import base.stubs.StubBulkStatusService
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.when
 import org.scalatestplus.mockito.MockitoSugar
@@ -28,10 +29,11 @@ import play.api.test.Helpers.*
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.FlashKeys
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubscriptionId, UserId}
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId, SubscriptionId, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.pagination.PaginationModel
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionSummary
-import uk.gov.hmrc.securitiestransferchargefrontend.services.DashboardService
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.FailedSubmission
+import uk.gov.hmrc.securitiestransferchargefrontend.services.{BulkStatusService, DashboardService}
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.SubmissionsViewModel
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.SubmissionsView
 
@@ -137,6 +139,54 @@ class SubmissionsControllerSpec extends SpecBase with MockitoSugar {
 
         status(result) mustEqual OK
         contentAsString(result) must not include "has been deleted"
+      }
+    }
+    "must show the important banner for submissions that partially failed" in {
+
+      mockServiceCalls()
+
+      val failed = Seq(FailedSubmission(SubmissionId("STT-123456789"), 15, 30))
+
+      val application =
+        applicationBuilder(userAnswers = Some(emptyUserAnswers))
+          .overrides(
+            inject.bind[DashboardService].toInstance(mockDashboardService),
+            inject.bind[BulkStatusService].toInstance(new StubBulkStatusService(failed))
+          )
+          .build()
+
+      running(application) {
+
+        val request = FakeRequest(GET, submissionsRoute)
+
+        val result = route(application, request).value
+
+        status(result) mustEqual OK
+        contentAsString(result) must include("Your submission did not process correctly")
+        contentAsString(result) must include("15 of 30 transfers need submitting again")
+      }
+    }
+
+    "must not show the important banner when no submissions have partially failed" in {
+
+      mockServiceCalls()
+
+      val application =
+        applicationBuilder(userAnswers = Some(emptyUserAnswers))
+          .overrides(
+            inject.bind[DashboardService].toInstance(mockDashboardService),
+            inject.bind[BulkStatusService].toInstance(new StubBulkStatusService())
+          )
+          .build()
+
+      running(application) {
+
+        val request = FakeRequest(GET, submissionsRoute)
+
+        val result = route(application, request).value
+
+        status(result) mustEqual OK
+        contentAsString(result) must not include "did not process correctly"
       }
     }
   }

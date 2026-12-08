@@ -17,23 +17,24 @@
 package uk.gov.hmrc.securitiestransferchargefrontend.services
 
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId}
-import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{RowToFailureMap, Status}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{FailedSubmission, ProcessingStatus, RowToFailureMap, Status}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.Status.*
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.ProcessingStatusRepository
 
 import javax.inject.Inject
-import scala.concurrent.Future
+import scala.concurrent.{ExecutionContext, Future}
 
 trait BulkStatusService {
   def getStatus(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[Status]]
   def markAsProcessing(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Unit]
   def markAsSuccessful(submissionId: SubmissionId): Future[Unit]
-  def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Unit]
-  def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap): Future[Unit]
+  def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, totalTransfers: Int): Future[Unit]
+  def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, totalTransfers: Int): Future[Unit]
+  def getPartiallyFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]]
 }
 
 final class BulkStatusServiceImpl @Inject() 
-  (processingStatusRepository: ProcessingStatusRepository) extends BulkStatusService {
+  (processingStatusRepository: ProcessingStatusRepository)(implicit ec: ExecutionContext) extends BulkStatusService {
 
   override def getStatus(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[Status]] =
     processingStatusRepository.findBySubmissionId(groupId, submissionId)
@@ -44,10 +45,17 @@ final class BulkStatusServiceImpl @Inject()
   override def markAsSuccessful(submissionId: SubmissionId): Future[Unit] =
     processingStatusRepository.delete(submissionId)
 
-  override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Unit] =
-    processingStatusRepository.update(groupId, submissionId, Failed)
+  override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, totalTransfers: Int): Future[Unit] =
+    processingStatusRepository.update(groupId, submissionId, Failed, Some(totalTransfers))
 
-  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap): Future[Unit] =
-    processingStatusRepository.update(groupId, submissionId, PartiallyFailed(failures))
+  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, totalTransfers: Int): Future[Unit] =
+    processingStatusRepository.update(groupId, submissionId, PartiallyFailed(failures), Some(totalTransfers))
+
+  // Records stored before the total was kept have no total, so they cannot be shown.
+  override def getPartiallyFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]] =
+    processingStatusRepository.findByGroup(groupId).map(_.collect {
+      case ProcessingStatus(_, submissionId, PartiallyFailed(rowFailures), Some(totalTransfers), _) =>
+        FailedSubmission(submissionId, rowFailures.size, totalTransfers)
+    })
 }
 

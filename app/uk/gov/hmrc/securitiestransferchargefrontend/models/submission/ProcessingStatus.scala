@@ -22,7 +22,15 @@ import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, Sub
 
 import java.time.Instant
 
-final case class ProcessingStatus(groupId: GroupIdentifier,submissionId: SubmissionId,status: Status, uploadedAt: Instant = Instant.now())
+// totalTransfers is the number of transfers in the bulk upload. It is only stored once processing has failed, so the
+// Submissions page can say how many of them need submitting again.
+final case class ProcessingStatus(
+  groupId: GroupIdentifier,
+  submissionId: SubmissionId,
+  status: Status,
+  totalTransfers: Option[Int] = None,
+  uploadedAt: Instant = Instant.now()
+)
 
 object ProcessingStatus {
   implicit val instantFormat: Format[Instant] = MongoJavatimeFormats.instantFormat

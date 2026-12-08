@@ -1413,6 +1413,11 @@ submissions.noRecentSubmissions = You have no submissions from the last 18 month
 submissions.noDraftSubmissions = You have no draft submissions.
 submissions.draftDeleted.banner.title = Success
 submissions.draftDeleted.banner.heading = Draft submission {0} has been deleted.
+submissions.failed.banner.title = Important
+submissions.failed.banner.heading.single = Your submission did not process correctly
+submissions.failed.banner.heading.multiple = Your submissions did not process correctly
+submissions.failed.banner.link = Submission {0}
+submissions.failed.banner.transfers = {0} of {1} transfers need submitting again
 submissions.noReadyToPaySubmissions = You have no ready to pay submissions.
 submissions.noOverdueSubmissions = You have no overdue submissions.
 

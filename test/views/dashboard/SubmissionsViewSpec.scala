@@ -21,9 +21,11 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.Application
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
 import uk.gov.hmrc.securitiestransferchargefrontend.models.pagination.PaginationModel
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionStatus.*
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionSummary
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.FailedSubmission
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.{SubmissionTabIds, SubmissionsViewModel}
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.SubmissionsView
 import views.ViewBaseSpec
@@ -39,8 +41,8 @@ class SubmissionsViewSpec extends ViewBaseSpec {
   private val viewInstance = app.injector.instanceOf[SubmissionsView]
 
 
-  def view(submissions: SubmissionsViewModel, deletedDraftId: Option[String] = None): Document = Jsoup.parse(
-    viewInstance(submissions, deletedDraftId)(fakeRequest, messages).body
+  def view(submissions: SubmissionsViewModel, deletedDraftId: Option[String] = None, failedSubmissions: Seq[FailedSubmission] = Seq.empty): Document = Jsoup.parse(
+    viewInstance(submissions, deletedDraftId, failedSubmissions)(fakeRequest, messages).body
   )
 
   // Helper method to build SubmissionsViewModel with sensible defaults
@@ -618,6 +620,68 @@ class SubmissionsViewSpec extends ViewBaseSpec {
 
     "not display a notification banner" in {
       view(buildViewModel()).select(".govuk-notification-banner").size() mustBe 0
+    }
+  }
+  "when some submissions have partially failed" - {
+
+    val failedA = FailedSubmission(SubmissionId("STT-123456789"), 15, 30)
+    val failedB = FailedSubmission(SubmissionId("STT-987654321"), 1, 2)
+
+    "and there is one" - {
+
+      val doc = view(buildViewModel(recent = overdue), failedSubmissions = Seq(failedA))
+      val banner = doc.select(".govuk-notification-banner")
+
+      "display an important notification banner" in {
+        banner.size() mustBe 1
+        banner.hasClass("govuk-notification-banner--success") mustBe false
+        banner.select(".govuk-notification-banner__title").text() mustBe "Important"
+      }
+
+      "use the singular heading" in {
+        banner.select(".govuk-notification-banner__heading").text() mustBe "Your submission did not process correctly"
+      }
+
+      "say how many transfers need submitting again" in {
+        banner.select(".govuk-notification-banner__content p.govuk-body").text() mustBe
+          "Submission STT-123456789: 15 of 30 transfers need submitting again"
+      }
+
+      "link the submission ID to its submission details page" in {
+        val link = banner.select("a.govuk-notification-banner__link")
+        link.text() mustBe "Submission STT-123456789"
+        link.attr("href") mustBe routes.SubmissionDetailsController.onPageLoad("STT-123456789").url
+      }
+
+      "still show the submission in the recent submissions table" in {
+        doc.select(s"#${SubmissionTabIds.Recent} table tbody tr").size() mustBe overdue.size
+      }
+    }
+
+    "and there are several" - {
+
+      val doc = view(buildViewModel(), failedSubmissions = Seq(failedA, failedB))
+      val banner = doc.select(".govuk-notification-banner")
+
+      "use the plural heading" in {
+        banner.select(".govuk-notification-banner__heading").text() mustBe "Your submissions did not process correctly"
+      }
+
+      "list each submission on its own line" in {
+        banner.select(".govuk-notification-banner__content p.govuk-body").asScala.map(_.text()) mustBe Seq(
+          "Submission STT-123456789: 15 of 30 transfers need submitting again",
+          "Submission STT-987654321: 1 of 2 transfers need submitting again"
+        )
+      }
+    }
+
+    "and a draft has just been deleted" - {
+
+      val doc = view(buildViewModel(), deletedDraftId = Some("STT-554345789"), failedSubmissions = Seq(failedA))
+
+      "display both banners" in {
+        doc.select(".govuk-notification-banner").size() mustBe 2
+      }
     }
   }
   }

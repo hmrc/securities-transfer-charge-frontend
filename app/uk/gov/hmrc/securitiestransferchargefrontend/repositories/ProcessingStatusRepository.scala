@@ -30,10 +30,10 @@ import scala.concurrent.{ExecutionContext, Future}
 
 trait ProcessingStatusRepository:
   def insert(groupId: GroupIdentifier, submissionId: SubmissionId, status: Status): Future[Unit]
-  def update(groupId: GroupIdentifier, submissionId: SubmissionId, status: Status): Future[Unit]
+  def update(groupId: GroupIdentifier, submissionId: SubmissionId, status: Status, totalTransfers: Option[Int] = None): Future[Unit]
   def delete(submissionId: SubmissionId): Future[Unit]
   def findBySubmissionId(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[Status]]
-  def findByGroup(group: GroupIdentifier): Future[Map[SubmissionId, Status]]
+  def findByGroup(group: GroupIdentifier): Future[Seq[ProcessingStatus]]
 
 
 @Singleton
@@ -52,6 +52,10 @@ class ProcessingStatusRepositoryImpl @Inject()(mongoComponent: MongoComponent, a
       IndexModel(
         Indexes.ascending("submissionId"),
         IndexOptions().name("processing_status_submissionId_idx")
+      ),
+      IndexModel(
+        Indexes.ascending("groupId"),
+        IndexOptions().name("processing_status_groupId_idx")
       )
     )
   )
@@ -69,9 +73,9 @@ class ProcessingStatusRepositoryImpl @Inject()(mongoComponent: MongoComponent, a
       .map(_ => ())
   }
 
-  override def update(groupId: GroupIdentifier, submissionId: SubmissionId, status: Status): Future[Unit] =
+  override def update(groupId: GroupIdentifier, submissionId: SubmissionId, status: Status, totalTransfers: Option[Int] = None): Future[Unit] =
     collection
-      .replaceOne(bySubmissionId(submissionId), ProcessingStatus(groupId, submissionId, status))
+      .replaceOne(bySubmissionId(submissionId), ProcessingStatus(groupId, submissionId, status, totalTransfers))
       .toFuture()
       .map(_ => ())
 
@@ -87,12 +91,11 @@ class ProcessingStatusRepositoryImpl @Inject()(mongoComponent: MongoComponent, a
       .map(_.status)
       .headOption()
 
-  override def findByGroup(group: GroupIdentifier): Future[Map[SubmissionId, Status]] =
+  override def findByGroup(group: GroupIdentifier): Future[Seq[ProcessingStatus]] =
     collection
       .find(byGroupId(group))
-      .map(s => s.submissionId -> s.status)
+      .sort(Sorts.descending("uploadedAt"))
       .toFuture()
-      .map(_.toMap)
 
   def dropCollection(): Future[Unit] =
     collection

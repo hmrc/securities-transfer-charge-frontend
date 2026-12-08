@@ -327,6 +327,18 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       }
     }
 
+    "Record the failed rows and the number of transfers uploaded if ETMP accepts only some of the rows" in new BulkSetup {
+      val mockBulkStatusService: BulkStatusService = mock[BulkStatusService]
+      when(mockBulkStatusService.markAsProcessing(any(), any())).thenReturn(Future.unit)
+      when(mockBulkStatusService.markAsPartiallyFailed(any(), any(), any(), any())).thenReturn(Future.unit)
+      val serviceWithMockStatus = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, mockBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService())
+      etmpRespondsWith(partialFailure)
+      whenReady(serviceWithMockStatus.submitBulkStf(List(Fixtures.testValidatedStcRow, Fixtures.testValidatedStcRow))) { _ =>
+        verify(mockBulkStatusService, times(1))
+          .markAsPartiallyFailed(eqTo(Fixtures.testGroupIdentifier), eqTo(submissionId), eqTo(Map(1 -> "001: invalid row")), eqTo(2))
+      }
+    }
+
     "Not store the hash of the uploaded file if ETMP fails" in new BulkSetup {
       etmpRespondsWith(failure)
       whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow))) { r =>

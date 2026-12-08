@@ -21,6 +21,7 @@
 @import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.SubmissionTabIds
 @import uk.gov.hmrc.securitiestransferchargefrontend.views.html.templates
 @import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
+@import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.FailedSubmission
 
 
 @this(
@@ -31,10 +32,19 @@
     pagination: Pagination
 )
 
-@(submissions: SubmissionsViewModel, deletedDraftId: Option[String] = None)(implicit request: Request[_], messages: Messages)
+@(submissions: SubmissionsViewModel, deletedDraftId: Option[String] = None, failedSubmissions: Seq[FailedSubmission] = Seq.empty)(implicit request: Request[_], messages: Messages)
 
 @deletedDraftBanner(submissionId: String) = {
     <h3 class="govuk-notification-banner__heading">@messages("submissions.draftDeleted.banner.heading", submissionId)</h3>
+}
+
+@failedSubmissionsBanner = {
+    <h3 class="govuk-notification-banner__heading">@messages(if (failedSubmissions.size == 1) "submissions.failed.banner.heading.single" else "submissions.failed.banner.heading.multiple")</h3>
+    @failedSubmissions.map { failed =>
+        <p class="govuk-body">
+            <a class="govuk-notification-banner__link" href="@routes.SubmissionDetailsController.onPageLoad(failed.submissionId.value).url">@messages("submissions.failed.banner.link", failed.submissionId.value)</a>: @messages("submissions.failed.banner.transfers", failed.failedTransfers, failed.totalTransfers)
+        </p>
+    }
 }
 
 @layout(pageTitle = s"${messages("submissions.title")} - ${messages("reportAndPay.title")} - ${messages("site.govuk")}", mainContentLayout = Some(TemplateOverrides.noMainContentLayout), showBackLink = false) {
@@ -54,6 +64,15 @@
                 content = HtmlContent(deletedDraftBanner(submissionId)),
                 bannerType = Some("success"),
                 role = Some("alert")
+            )
+        )
+    }
+
+    @if(failedSubmissions.nonEmpty) {
+        @govukNotificationBanner(
+            NotificationBanner(
+                title = Text(messages("submissions.failed.banner.title")),
+                content = HtmlContent(failedSubmissionsBanner)
             )
         )
     }

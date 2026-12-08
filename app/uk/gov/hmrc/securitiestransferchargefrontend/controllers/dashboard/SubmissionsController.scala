@@ -23,7 +23,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.FlashKeys
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.pagination.PaginationModel
-import uk.gov.hmrc.securitiestransferchargefrontend.services.DashboardService
+import uk.gov.hmrc.securitiestransferchargefrontend.services.{BulkStatusService, DashboardService}
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.SubmissionsViewModel
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.SubmissionsView
 
@@ -35,7 +35,8 @@ class SubmissionsController @Inject()(
                                        @Named("any") auth: StcAuthEnrolledAction,
                                        val controllerComponents: MessagesControllerComponents,
                                        view: SubmissionsView,
-                                       dashboardService: DashboardService
+                                       dashboardService: DashboardService,
+                                       bulkStatusService: BulkStatusService
                                      )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
 
@@ -55,6 +56,7 @@ class SubmissionsController @Inject()(
       allReadyToPay <- dashboardService.getReadyToPay(subscriptionId)
       allOverdue <- dashboardService.getOverdue(subscriptionId)
       allRecent <- dashboardService.getRecent(userId, groupId, subscriptionId)
+      failedSubmissions <- bulkStatusService.getPartiallyFailedSubmissions(groupId)
     } yield {
 
       val paginationModel = PaginationModel.forSubmissions(
@@ -77,7 +79,7 @@ class SubmissionsController @Inject()(
         paginationModel = paginationModel
       )
 
-      Ok(view(viewModel, request.flash.get(FlashKeys.DeletedDraftSubmissionId)))
+      Ok(view(viewModel, request.flash.get(FlashKeys.DeletedDraftSubmissionId), failedSubmissions))
     }
   }
 }

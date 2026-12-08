@@ -121,8 +121,8 @@ final class TransactionSubmissionServiceImpl @Inject()(
 
       _ = response.fold(
         onSuccess        = handleBulkSuccess(transferType, affinityData, rows.size, reliefs.getOrElse(Seq.empty)),
-        onPartialFailure = handleBulkPartialFailure(transferType),
-        onFailure        = handleBulkFailure(transferType, submissionId)
+        onPartialFailure = handleBulkPartialFailure(transferType, rows.size),
+        onFailure        = handleBulkFailure(transferType, submissionId, rows.size)
       )
       _ <- if (response.hasAcceptedTransfers) storeUploadedFileChecksum(group) else Future.unit
     } yield response.isSuccessful
@@ -244,17 +244,17 @@ final class TransactionSubmissionServiceImpl @Inject()(
     Future.successful(())
   }
 
-  private def handleBulkPartialFailure(transferType: TransferType)(pf: SubmissionCreateResponsePartialFailure)(using req: StcDataRequest[?]) : Future[Unit] = {
+  private def handleBulkPartialFailure(transferType: TransferType, totalTransfers: Int)(pf: SubmissionCreateResponsePartialFailure)(using req: StcDataRequest[?]) : Future[Unit] = {
     val submissionId = pf.submissionId
     logger.warn(s"Partial failure for ${transferType.toString} submission $submissionId - errors stored in bulk service status repository.")
     val group = GroupIdentifier(req.request.groupIdentifier)
-    bulkStatusService.markAsPartiallyFailed(group, submissionId, pf.failedRecords)
+    bulkStatusService.markAsPartiallyFailed(group, submissionId, pf.failedRecords, totalTransfers)
   }
 
-  private def handleBulkFailure(transferType: TransferType, submissionId: SubmissionId)(using req: StcDataRequest[?]): Future[Unit] = Future {
+  private def handleBulkFailure(transferType: TransferType, submissionId: SubmissionId, totalTransfers: Int)(using req: StcDataRequest[?]): Future[Unit] = Future {
     logger.warn(s"Submission failure for ${transferType.toString} submission ${submissionId}")
     val group = GroupIdentifier(req.request.groupIdentifier)
-    bulkStatusService.markAsFailed(group, submissionId)
+    bulkStatusService.markAsFailed(group, submissionId, totalTransfers)
   }
 
   private def sendSubmissionDataToAudit(

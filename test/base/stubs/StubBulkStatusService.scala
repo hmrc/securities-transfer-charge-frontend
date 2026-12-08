@@ -17,23 +17,23 @@
 package base.stubs
 
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId}
-import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{RowToFailureMap, Status}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{FailedSubmission, RowToFailureMap, Status}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.BulkStatusService
 
 import scala.concurrent.Future
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.Status.*
 
-class StubBulkStatusService extends BulkStatusService {
+class StubBulkStatusService(partiallyFailed: Seq[FailedSubmission] = Seq.empty) extends BulkStatusService {
 
   private val unitF = Future.successful(())
 
   override def getStatus(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[Status]] =
     Future.successful(Option(Processing))
 
-  override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Unit] =
+  override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, totalTransfers: Int): Future[Unit] =
     unitF
 
-  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap): Future[Unit] =
+  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, totalTransfers: Int): Future[Unit] =
     unitF
 
   override def markAsProcessing(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Unit] =
@@ -41,5 +41,8 @@ class StubBulkStatusService extends BulkStatusService {
 
   def markAsSuccessful(submissionId: SubmissionId): Future[Unit] =
     unitF
+
+  override def getPartiallyFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]] =
+    Future.successful(partiallyFailed)
 
 }
