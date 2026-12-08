@@ -1379,11 +1379,12 @@ checkYourAnswers.sh03.bulk.taxDue.section.taxDue.heading = Tax due
 
 yourFileWillNotBeSaved.title = Your file will not be saved
 yourFileWillNotBeSaved.heading = Your file will not be saved
-
-fileUpload.saveAndReturn.title = Your uploaded file will not be saved
-fileUpload.saveAndReturn.heading = Your uploaded file will not be saved
-fileUpload.saveAndReturn.guidance1 = The file you have uploaded will not be saved if you return to the dashboard.
-fileUpload.saveAndReturn.guidance2 = All other answers will be saved [add additional guidance here]
+yourFileWillNotBeSaved.p1 = The rest of your submission will be saved as a draft, but you will need to upload your file again before submitting.
+yourFileWillNotBeSaved.availableFor = Your draft will be available to edit for {0} days.
+yourFileWillNotBeSaved.availableUntilTomorrow = Your draft will be available to edit until {0} tomorrow.
+yourFileWillNotBeSaved.availableUntilToday = Your draft will be available to edit until {0} today.
+yourFileWillNotBeSaved.returnToDashboard = Return to dashboard
+yourFileWillNotBeSaved.continue = Continue my submission
 
 dashboard.title = Dashboard
 dashboard.caption = Dashboard

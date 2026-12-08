@@ -31,8 +31,10 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.bulk.routes as sh03OrgBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.FromCheckYourAnswers
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.{ParsedStcRow, ParsedStcRowsDocument, ValidatedStcRow}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.BulkConfirmationDetails
@@ -219,12 +221,8 @@ class CheckYourAnswersControllerSpec extends SpecBase with MockitoSugar with Fil
         }
       }
 
-      "must save the answers without the fileUploadReference, clear the session and redirect to Your File Will Not Be Saved when Save and return is clicked, without submitting" in {
-        //TODO: This test will need updated when the deletion of user answers is moved to the YourFileWillNotBeSavedController - see ticket STOSB-2156
-        when(mockSessionRepository.clear(any())).thenReturn(Future.successful(()))
-
+      "must redirect to Your File Will Not Be Saved from check your answers without saving, clearing or submitting anything when Save and return is clicked" in {
         val answerPersistenceService = mock[AnswerPersistenceService]
-        when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
 
         val application = applicationBuilder(userAnswers = Some(userAnswersWithFileRef), affinityGroup = organisationAffinity, sessionRepository = mockSessionRepository)
           .overrides(
@@ -244,15 +242,10 @@ class CheckYourAnswersControllerSpec extends SpecBase with MockitoSugar with Fil
           val result = route(application, request).value
 
           status(result) mustEqual SEE_OTHER
-          redirectLocation(result).value mustEqual routes.YourFileWillNotBeSavedController.onPageLoad().url
+          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromCheckYourAnswers).url
 
-          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
-          verify(answerPersistenceService).save(captor.capture())(any[HeaderCarrier])
-          userAnswersWithFileRef.fileUploadReference mustBe defined
-          captor.getValue.fileUploadReference mustBe None
-          captor.getValue.data mustEqual userAnswersWithFileRef.data
-
-          verify(mockSessionRepository).clear(eqTo(userAnswersWithFileRef.userId))
+          verify(answerPersistenceService, never()).save(any[UserAnswers])(any[HeaderCarrier])
+          verify(mockSessionRepository, never()).clear(any())
           verify(mockRepository, never()).findDocumentByReference(anyString())
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
           verify(mockTransactionSubmissionService, never()).submitBulkSh03(any())(using any[StcDataRequest[?]]())

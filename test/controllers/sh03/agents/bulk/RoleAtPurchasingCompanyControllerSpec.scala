@@ -26,11 +26,12 @@ import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.JourneyRecoveryController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk.routes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.shared.RoleAtPurchasingCompanyFormProvider
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.FromRole
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.RoleAtPurchasingCompany
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
@@ -170,6 +171,38 @@ class RoleAtPurchasingCompanyControllerSpec extends SpecBase {
 
         status(result) mustEqual SEE_OTHER
         redirectLocation(result).value mustEqual testNextPage.url
+      }
+    }
+
+    "must save the role, keep the fileUploadReference and redirect to Your File Will Not Be Saved from the role page with Save and return to dashboard" in {
+
+      val answerPersistenceService = mock[AnswerPersistenceService]
+      when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
+      val sessionRepository = mock[SessionRepository]
+
+      val userAnswersWithRef = emptyUserAnswers.setFileUploadReference(reference)
+
+      val application = applicationBuilder(userAnswers = Some(userAnswersWithRef), sessionRepository = sessionRepository)
+        .overrides(
+          bind[Navigator].qualifiedWith("agentsSh03").toInstance(getNavigator),
+          bind[AnswerPersistenceService].toInstance(answerPersistenceService)
+        )
+        .build()
+
+      running(application) {
+        val request =
+          FakeRequest(POST, roleAtPurchasingCompanyRoute)
+            .withFormUrlEncodedBody(("role", "director"), (saveAndReturnButtonName, ""))
+
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+        redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromRole, NormalMode).url
+
+        val saved = savedAnswers(answerPersistenceService)
+        saved.get(BulkRoleAtPurchasingCompanyPage) mustBe Some(validData)
+        saved.fileUploadReference mustBe Some(reference)
+        verify(sessionRepository, never()).clear(any())
       }
     }
 
@@ -314,18 +347,17 @@ class RoleAtPurchasingCompanyControllerSpec extends SpecBase {
           val saved = savedAnswers(answerPersistenceService)
           saved.get(BulkRoleAtPurchasingCompanyPage) mustBe None
           saved.fileUploadReference mustBe Some(reference)
-          saved.nextPage mustBe Some(routes.CannotSubmitFormErrorController.onPageLoad())
+          saved.nextPage mustBe Some(routes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode))
           verify(navigator, never()).nextPage(any(), any(), any(), any())(any())
           verify(sessionRepository, never()).clear(any())
         }
       }
 
-      "must remove the role, clear the fileUploadReference and the session and redirect to the dashboard with Save and return to dashboard" in {
+      "must remove the role, keep the fileUploadReference and redirect to Your File Will Not Be Saved with Save and return to dashboard" in {
 
         val answerPersistenceService = mock[AnswerPersistenceService]
         when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
         val sessionRepository = mock[SessionRepository]
-        when(sessionRepository.clear(any())).thenReturn(Future.unit)
 
         val userAnswersWithRef = emptyUserAnswers.setFileUploadReference(reference)
 
@@ -344,13 +376,13 @@ class RoleAtPurchasingCompanyControllerSpec extends SpecBase {
           val result = route(application, request).value
 
           status(result) mustEqual SEE_OTHER
-          redirectLocation(result).value mustEqual dashboardRoutes.DashboardController.onPageLoad().url
+          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromRole, NormalMode).url
 
           val saved = savedAnswers(answerPersistenceService)
           saved.get(BulkRoleAtPurchasingCompanyPage) mustBe None
-          saved.fileUploadReference mustBe None
-          saved.nextPage mustBe Some(routes.CannotSubmitFormErrorController.onPageLoad())
-          verify(sessionRepository).clear(userAnswersWithRef.userId)
+          saved.fileUploadReference mustBe Some(reference)
+          saved.nextPage mustBe Some(routes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode))
+          verify(sessionRepository, never()).clear(any())
         }
       }
     }
