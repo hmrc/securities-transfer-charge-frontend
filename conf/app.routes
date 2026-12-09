@@ -520,3 +520,6 @@ POST       /draft-submission/:submissionId/delete-draft                         
 GET        /dashboard/submissions/:submissionId/pay                                                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.pay.PaymentController.startPayment(submissionId: String)
 GET        /dashboard/submissions/:submissionId/transfer-$transferNumber<[0-9]+>/pay                uk.gov.hmrc.securitiestransferchargefrontend.controllers.pay.PaymentController.startTransferPayment(submissionId: String, transferNumber: Int)
 GET        /dashboard/submissions/:submissionId/transfer-$transferNumber<[0-9]+>/pay/:chargeRef     uk.gov.hmrc.securitiestransferchargefrontend.controllers.pay.PaymentController.startChargePayment(submissionId: String, transferNumber: Int, chargeRef: String)
+
+GET        /processing-error                            uk.gov.hmrc.securitiestransferchargefrontend.controllers.SubmissionProcessingErrorController.onSystemFailure()
+GET        /submission-processing-error                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.SubmissionProcessingErrorController.onValidationFailure()

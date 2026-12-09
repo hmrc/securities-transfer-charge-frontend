@@ -39,9 +39,12 @@ import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.control.NonFatal
 
+enum SingleSubmissionOutcome:
+  case Submitted, SystemFailure, ValidationFailure
+
 trait TransactionSubmissionService:
-  def submitSingleStf(implicit request: StcDataRequest[?]): Future[Boolean]
-  def submitSingleSh03(implicit request: StcDataRequest[?]): Future[Boolean]
+  def submitSingleStf(implicit request: StcDataRequest[?]): Future[SingleSubmissionOutcome]
+  def submitSingleSh03(implicit request: StcDataRequest[?]): Future[SingleSubmissionOutcome]
   def submitBulkStf(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean]
   def submitBulkSh03(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean]
 
@@ -61,17 +64,17 @@ final class TransactionSubmissionServiceImpl @Inject()(
   implicit ec                   : ExecutionContext
 ) extends TransactionSubmissionService with Logging {
 
-  override def submitSingleStf(using request: StcDataRequest[?]): Future[Boolean] =
+  override def submitSingleStf(using request: StcDataRequest[?]): Future[SingleSubmissionOutcome] =
     submitSingle(STF)
 
-  override def submitSingleSh03(using request: StcDataRequest[?]): Future[Boolean] =
+  override def submitSingleSh03(using request: StcDataRequest[?]): Future[SingleSubmissionOutcome] =
     submitSingle(SH03)
 
-  private def submitSingle(transferType: TransferType)(using request: StcDataRequest[?]): Future[Boolean] = {
+  private def submitSingle(transferType: TransferType)(using request: StcDataRequest[?]): Future[SingleSubmissionOutcome] = {
     implicit val hc: HeaderCarrier = headerCarrierCreator.create(request)
     val submissionId = request.userAnswers.submissionId
     val submit = submitFunctionFor(transferType)
-    for {
+    val attempt = for {
       subscription <- subscriptionService.getSubscription(request.request.subscriptionId)
       affinityData = getAffinityData(subscription)(request.request.affinityGroup)
       reliefs <- reliefsFor(submissionId)
@@ -83,13 +86,29 @@ final class TransactionSubmissionServiceImpl @Inject()(
           reliefs
         )
       }
+    } yield (response, affinityData, reliefs)
 
-      _ = response.fold(
-        onSuccess        = handleSingleSuccess(transferType, affinityData, reliefs.getOrElse(Seq.empty)),
-        onPartialFailure = handleSinglePartialFailure(transferType),
-        onFailure        = handleSingleFailure(transferType, submissionId)
-      )
-    } yield response.isSuccessful
+    // Anything that goes wrong getting a response (subscription, reliefs or ETMP itself, e.g. a 5xx) is a system failure.
+    // The handlers below stay outside the recover so that a problem in them is never reported as a failed submission.
+    attempt.map(Option(_)).recover { case NonFatal(e) =>
+      logger.warn(s"Submitting ${transferType.toString} $submissionId failed", e)
+      None
+    }.map {
+      case Some((response, affinityData, reliefs)) =>
+        response.fold(
+          onSuccess        = handleSingleSuccess(transferType, affinityData, reliefs.getOrElse(Seq.empty)),
+          onPartialFailure = handleSinglePartialFailure(transferType),
+          onFailure        = handleSingleFailure(transferType, submissionId)
+        )
+        response match {
+          case _: SubmissionCreateResponseSuccess        => SingleSubmissionOutcome.Submitted
+          case SubmissionCreateResponseValidationFailure => SingleSubmissionOutcome.ValidationFailure
+          case _                                         => SingleSubmissionOutcome.SystemFailure
+        }
+      case None =>
+        handleSingleFailure(transferType, submissionId)
+        SingleSubmissionOutcome.SystemFailure
+    }
   }
 
   override def submitBulkStf(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean] = {

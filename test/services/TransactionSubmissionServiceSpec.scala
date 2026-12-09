@@ -137,7 +137,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       val outcome = service.submitSingleStf
       whenReady(outcome) { r =>
         verify(mockNrsService, org.mockito.Mockito.timeout(2000).times(1)).singleSubmissionNotableEvent(any[CyaHtmlData], any[String])(any[StcDataRequest[?]], any[HeaderCarrier])
-        r mustBe true
+        r mustBe SingleSubmissionOutcome.Submitted
       }
     }
     "Do not call NRS if ETMP fails" in new TestSetup {
@@ -147,7 +147,33 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       val outcome = service.submitSingleStf
       whenReady(outcome) { r =>
         verify(mockNrsService, never).singleSubmissionNotableEvent(any[CyaHtmlData], any[String])(any[StcDataRequest[?]], any[HeaderCarrier])
-        r mustBe false
+        r mustBe SingleSubmissionOutcome.SystemFailure
+      }
+    }
+    "Return a validation failure outcome if ETMP rejects with a validation error" in new TestSetup {
+      when(mockStcAuthorisedRequest.uniqueIdentifier).thenReturn(IndividualUniqueIdentifier(Fixtures.testNino))
+      when(mockEtmpSubmissionService.submitSingleStf(any[SubscriptionId], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier])).thenReturn(Future.successful(SubmissionCreateResponseValidationFailure))
+      val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService())
+      whenReady(service.submitSingleStf) { r =>
+        verify(mockNrsService, never).singleSubmissionNotableEvent(any[CyaHtmlData], any[String])(any[StcDataRequest[?]], any[HeaderCarrier])
+        r mustBe SingleSubmissionOutcome.ValidationFailure
+      }
+    }
+    "Return a system failure outcome if the call to ETMP throws (e.g. a 5xx)" in new TestSetup {
+      when(mockStcAuthorisedRequest.uniqueIdentifier).thenReturn(IndividualUniqueIdentifier(Fixtures.testNino))
+      when(mockEtmpSubmissionService.submitSingleStf(any[SubscriptionId], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier])).thenReturn(Future.failed(new RuntimeException("5xx")))
+      val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService())
+      whenReady(service.submitSingleStf) { r =>
+        verify(mockAuditService, times(1)).audit(any())(any())
+        r mustBe SingleSubmissionOutcome.SystemFailure
+      }
+    }
+    "Return a system failure outcome if the subscription cannot be retrieved" in new TestSetup {
+      when(mockSubscriptionService.getSubscription(any[SubscriptionId])(any[RequestHeader])).thenReturn(Future.failed(new RuntimeException("no subscription")))
+      val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService())
+      whenReady(service.submitSingleStf) { r =>
+        verify(mockAuditService, times(1)).audit(any())(any())
+        r mustBe SingleSubmissionOutcome.SystemFailure
       }
     }
     "Call NRS if ETMP succeeds (SH03)" in new TestSetup {
@@ -158,7 +184,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       val outcome = service.submitSingleSh03
       whenReady(outcome) { r =>
         verify(mockNrsService, org.mockito.Mockito.timeout(2000).times(1)).singleSubmissionNotableEvent(any[CyaHtmlData], any[String])(any[StcDataRequest[?]], any[HeaderCarrier])
-        r mustBe true
+        r mustBe SingleSubmissionOutcome.Submitted
       }
     }
     "Do not call NRS if ETMP fails (SH03)" in new TestSetup {
@@ -169,7 +195,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       val outcome = service.submitSingleSh03
       whenReady(outcome) { r =>
         verify(mockNrsService, never).singleSubmissionNotableEvent(any[CyaHtmlData], any[String])(any[StcDataRequest[?]], any[HeaderCarrier])
-        r mustBe false
+        r mustBe SingleSubmissionOutcome.SystemFailure
       }
     }
     "Call NRS if ETMP succeeds (bulk)" in new TestSetup {
@@ -265,7 +291,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       val outcome = service.submitSingleStf
       whenReady(outcome) { r =>
         verify(mockAuditService, atLeastOnce).audit(any())(any())
-        r mustBe true
+        r mustBe SingleSubmissionOutcome.Submitted
       }
     }
     "Do not call audit service if ETMP fails" in new TestSetup {
@@ -275,7 +301,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       val outcome = service.submitSingleStf
       whenReady(outcome) { r =>
         verify(mockAuditService, times(1)).audit(any())(any())
-        r mustBe false
+        r mustBe SingleSubmissionOutcome.SystemFailure
       }
     }
   }
