@@ -17,20 +17,32 @@
 package controllers.sh03.agents.bulk
 
 import base.SpecBase
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.{never, verify, when}
 import org.scalatestplus.mockito.MockitoSugar
 import play.api.data.Form
 import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
+import uk.gov.hmrc.auth.core.AffinityGroup
+import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk.routes as sh03AgentBulkRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.agents.bulk.CompanyDetailsFormProvider
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.SH03
+import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers.callFormat
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.bulk.CompanyDetails
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{NormalMode, UserAnswers}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, Mode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkCompanyDetailsPage
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.FileNotSavedReturnPage
+import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.agents.bulk.CompanyDetailsView
+
+import scala.concurrent.Future
 
 class CompanyDetailsControllerSpec extends SpecBase with MockitoSugar {
 
@@ -214,6 +226,54 @@ class CompanyDetailsControllerSpec extends SpecBase with MockitoSugar {
 
         status(result) mustEqual SEE_OTHER
         redirectLocation(result).value mustEqual routes.JourneyRecoveryController.onPageLoad().url
+      }
+    }
+
+    "on Save and return" - {
+
+      val answersWithFile: UserAnswers = emptyUserAnswers.setFileUploadReference("file-ref")
+
+      def saveAndReturn(answers: UserAnswers, mode: Mode, answerPersistenceService: AnswerPersistenceService, navigator: Navigator) = {
+        val application = applicationBuilder(userAnswers = Some(answers), affinityGroup = AffinityGroup.Agent)
+          .overrides(
+            bind[Navigator].qualifiedWith("agentsSh03").toInstance(navigator),
+            bind[AnswerPersistenceService].toInstance(answerPersistenceService)
+          )
+          .build()
+
+        running(application) {
+          val request = FakeRequest(POST, sh03AgentBulkRoutes.CompanyDetailsController.onSubmit(mode).url)
+            .withFormUrlEncodedBody(("companyName", "Test Company Ltd"), ("companyRegistrationNumber", "AB123456"), (saveAndReturnButtonName, ""))
+          val result = route(application, request).value
+          (status(result), redirectLocation(result))
+        }
+      }
+
+      "must save this page in check mode as the page to return to and redirect to Your File Will Not Be Saved" in {
+        val answerPersistenceService = mock[AnswerPersistenceService]
+        when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
+        val navigator = mock[Navigator]
+
+        val (resultStatus, location) = saveAndReturn(answersWithFile, CheckMode, answerPersistenceService, navigator)
+
+        resultStatus mustEqual SEE_OTHER
+        location.value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad().url
+
+        val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+        verify(answerPersistenceService).save(captor.capture())(any[HeaderCarrier])
+        captor.getValue.get(FileNotSavedReturnPage) mustBe Some(sh03AgentBulkRoutes.CompanyDetailsController.onPageLoad(CheckMode))
+        captor.getValue.fileUploadReference mustBe Some("file-ref")
+        verify(navigator, never()).nextPage(any(), any(), any(), any())(any())
+      }
+
+      "must return to the dashboard in normal mode, as the file has not been uploaded yet" in {
+        val answerPersistenceService = mock[AnswerPersistenceService]
+
+        val (resultStatus, location) = saveAndReturn(emptyUserAnswers, NormalMode, answerPersistenceService, getNavigator)
+
+        resultStatus mustEqual SEE_OTHER
+        location.value mustEqual testNextPage.url
+        verify(answerPersistenceService, never()).save(any[UserAnswers])(any[HeaderCarrier])
       }
     }
   }

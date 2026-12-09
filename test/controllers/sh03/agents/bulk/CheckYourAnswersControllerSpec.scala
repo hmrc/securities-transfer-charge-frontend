@@ -34,7 +34,6 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.JourneyRecoveryController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.FromCheckYourAnswers
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.SH03
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.shared.AgentReference
@@ -45,7 +44,8 @@ import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.BulkConfirmationDetailsPage
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.bulk.CompanyDetails
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.RoleAtPurchasingCompany
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.{BulkAgentReferencePage, BulkCheckYourAnswersPage, BulkCompanyDetailsPage, BulkRoleAtPurchasingCompanyPage}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers.callFormat
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.{BulkAgentReferencePage, BulkCheckYourAnswersPage, BulkCompanyDetailsPage, BulkRoleAtPurchasingCompanyPage, FileNotSavedReturnPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.shared.HowToNotifyAboutSecuritiesTransferPage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{ParsedStcRowsRepository, SessionRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.TransactionSubmissionService
@@ -298,8 +298,9 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
         }
       }
 
-      "must redirect to Your File Will Not Be Saved from check your answers without saving, clearing or submitting anything when Save and return is clicked" in {
+      "must save check your answers as the page to return to and redirect to Your File Will Not Be Saved without clearing or submitting anything when Save and return is clicked" in {
         val answerPersistenceService = mock[AnswerPersistenceService]
+        when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
 
         val application = applicationBuilder(userAnswers = Some(completeUserAnswers), sessionRepository = mockSessionRepository)
           .overrides(
@@ -319,9 +320,11 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
           val result = route(application, request).value
 
           status(result) mustEqual SEE_OTHER
-          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromCheckYourAnswers).url
+          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad().url
 
-          verify(answerPersistenceService, never()).save(any[UserAnswers])(any[HeaderCarrier])
+          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+          verify(answerPersistenceService).save(captor.capture())(any[HeaderCarrier])
+          captor.getValue.get(FileNotSavedReturnPage) mustBe Some(routes.CheckYourAnswersController.onPageLoad())
           verify(mockSessionRepository, never()).clear(any())
           verify(mockRepository, never()).findDocumentByReference(anyString())
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())

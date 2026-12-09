@@ -21,23 +21,24 @@ import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, Call, MessagesControllerComponents}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk.routes as sh03AgentBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.isReturn
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.FromCheckYourAnswers
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.ValidatedStcRow
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.BulkConfirmationDetails
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{Mode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.sh03.Sh03BulkAnswersValidator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.BulkConfirmationDetailsPage
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkCheckYourAnswersPage
+import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers.callFormat
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.{BulkCheckYourAnswersPage, FileNotSavedReturnPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkAgentReferencePage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.ParsedStcRowsRepository
 import uk.gov.hmrc.securitiestransferchargefrontend.services.TransactionSubmissionService
 import uk.gov.hmrc.securitiestransferchargefrontend.services.sh03.agents.bulk.CheckYourAnswersService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.agents.bulk.CheckYourAnswersView
-import uk.gov.hmrc.securitiestransferchargefrontend.services.ReliefsService
+import uk.gov.hmrc.securitiestransferchargefrontend.services.{AnswerPersistenceService, ReliefsService}
 
 import javax.inject.Named
 import scala.concurrent.{ExecutionContext, Future}
@@ -54,7 +55,8 @@ class CheckYourAnswersController @Inject()(
                                             parsedStcRowsRepository: ParsedStcRowsRepository,
                                             checkYourAnswersService: CheckYourAnswersService,
                                             reliefsService: ReliefsService,
-                                            transactionSubmissionService: TransactionSubmissionService
+                                            transactionSubmissionService: TransactionSubmissionService,
+                                            answerPersistenceService: AnswerPersistenceService
                                           )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
   
   lazy val backLinkCall: Mode => UserAnswers => Call = mode => userAnswers => navigator.previousPage(BulkCheckYourAnswersPage, mode, userAnswers)
@@ -83,7 +85,10 @@ class CheckYourAnswersController @Inject()(
   def onSubmit(): Action[AnyContent] = (stcAuthEnrolled andThen getData andThen requireData).async {
     implicit request =>
       if isReturn(request) then
-        Future.successful(Redirect(sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromCheckYourAnswers)))
+        for {
+          updatedAnswers <- Future.fromTry(request.userAnswers.set(FileNotSavedReturnPage, sh03AgentBulkRoutes.CheckYourAnswersController.onPageLoad()))
+          _              <- answerPersistenceService.save(updatedAnswers)
+        } yield Redirect(sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad())
       else {
         val fileUploadRef = request.userAnswers.getFileUploadReference()
 
