@@ -48,19 +48,24 @@ object SubmissionsViewModel {
   private def formatDate(dateStr: String): String =
     Try(LocalDate.parse(dateStr).format(govUkDateFormatter)).getOrElse(dateStr)
 
-  private def viewLink(submissionId: String, isDraft:Boolean)(implicit messages: Messages): HtmlContent = {
+  /*
+   * A draft whose bulk submission failed completely goes to the Total Failure page, so the user sees why it is a draft.
+   * Only SH03 failures stay as drafts: STF drafts are deleted when the submission fails.
+   */
+  private def viewLink(submissionId: String, isDraft: Boolean, failedSubmissionIds: Set[String])(implicit messages: Messages): HtmlContent = {
     val view = messages("submissions.action.view")
     val hiddenText = messages("submissions.action.view.hidden", submissionId)
-    val submissionDetailsRoute = routes.SubmissionDetailsController.onPageLoad(submissionId).url
-    val draftRoutes = routes.DraftController.onPageLoad(submissionId).url
-    val href = if (isDraft) draftRoutes else submissionDetailsRoute
+    val href =
+      if (!isDraft) routes.SubmissionDetailsController.onPageLoad(submissionId).url
+      else if (failedSubmissionIds.contains(submissionId)) routes.SubmissionProcessingErrorController.onPageLoad(submissionId).url
+      else routes.DraftController.onPageLoad(submissionId).url
 
     HtmlContent(
       s"""<a class="govuk-link" href="$href">$view<span class="govuk-visually-hidden">$hiddenText</span></a>"""
     )
   }
 
-  private def submissionsTable(summaries: Seq[SubmissionSummary], isDraftsTab: Boolean = false, isAgent: Boolean)(implicit messages: Messages): Table = {
+  private def submissionsTable(summaries: Seq[SubmissionSummary], isDraftsTab: Boolean = false, isAgent: Boolean, failedSubmissionIds: Set[String])(implicit messages: Messages): Table = {
 
     val paymentDueByHead: Seq[HeadCell] =
       if (isDraftsTab)
@@ -97,7 +102,7 @@ object SubmissionsViewModel {
           paymentDueByCell ++
           Seq(
             TableRow(content = StatusTag.tagHtml(summary.status)),
-            TableRow(content = viewLink(summary.submissionId,isDraft))
+            TableRow(content = viewLink(summary.submissionId, isDraft, failedSubmissionIds))
           )
       }
     )
@@ -122,7 +127,8 @@ object SubmissionsViewModel {
                          overdue: Seq[SubmissionSummary],
                          recent: Seq[SubmissionSummary],
                          isAgent: Boolean,
-                         paginationModel: PaginationModel
+                         paginationModel: PaginationModel,
+                         failedSubmissionIds: Set[String]
                        )(implicit messages: Messages): Seq[SubmissionTab] = {
 
 
@@ -140,7 +146,7 @@ object SubmissionsViewModel {
       emptyText = messages("submissions.noRecentSubmissions"),
       count = recent.size,
       totalCount = paginationModel.getTabTotal(recentTabId),
-      table = Some(submissionsTable(recent, isAgent = isAgent)),
+      table = Some(submissionsTable(recent, isAgent = isAgent, failedSubmissionIds = failedSubmissionIds)),
       pagination = recentPagination
     )
 
@@ -151,7 +157,7 @@ object SubmissionsViewModel {
       emptyText = messages("submissions.noDraftSubmissions"),
       count = drafts.size,
       totalCount = paginationModel.getTabTotal(draftsTabId),
-      table = Some(submissionsTable(drafts, isDraftsTab = true, isAgent = isAgent)),
+      table = Some(submissionsTable(drafts, isDraftsTab = true, isAgent = isAgent, failedSubmissionIds = failedSubmissionIds)),
       pagination = draftsPagination
     )
 
@@ -162,7 +168,7 @@ object SubmissionsViewModel {
       emptyText = messages("submissions.noReadyToPaySubmissions"),
       count = readyToPay.size,
       totalCount = paginationModel.getTabTotal(readyToPayTabId),
-      table = Some(submissionsTable(readyToPay, isAgent = isAgent)),
+      table = Some(submissionsTable(readyToPay, isAgent = isAgent, failedSubmissionIds = failedSubmissionIds)),
       pagination = readyToPayPagination
     )
 
@@ -173,7 +179,7 @@ object SubmissionsViewModel {
       emptyText = messages("submissions.noOverdueSubmissions"),
       count = overdue.size,
       totalCount = paginationModel.getTabTotal(overdueTabId),
-      table = Some(submissionsTable(overdue, isAgent = isAgent)),
+      table = Some(submissionsTable(overdue, isAgent = isAgent, failedSubmissionIds = failedSubmissionIds)),
       pagination = overduePagination
     )
 
@@ -186,7 +192,8 @@ object SubmissionsViewModel {
              allOverdue: Seq[SubmissionSummary] = Seq.empty,
              allRecent: Seq[SubmissionSummary] = Seq.empty,
              isAgent: Boolean = false,
-             paginationModel: PaginationModel
+             paginationModel: PaginationModel,
+             failedSubmissionIds: Set[String] = Set.empty
            )(implicit messages: Messages): SubmissionsViewModel = {
 
     val paginatedDrafts = paginationModel.paginateSubmissions(allDrafts, paginationModel.getTabPage(draftsTabId))
@@ -195,7 +202,7 @@ object SubmissionsViewModel {
     val paginatedRecent = paginationModel.paginateSubmissions(allRecent, paginationModel.getTabPage(recentTabId))
 
     SubmissionsViewModel(
-      tabs = buildTabs(paginatedDrafts, paginatedReadyToPay, paginatedOverdue, paginatedRecent, isAgent, paginationModel)
+      tabs = buildTabs(paginatedDrafts, paginatedReadyToPay, paginatedOverdue, paginatedRecent, isAgent, paginationModel, failedSubmissionIds)
     )
   }
 }

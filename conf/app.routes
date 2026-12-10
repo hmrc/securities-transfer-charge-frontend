@@ -513,6 +513,8 @@ GET        /submission-details/:submissionId/transfer-$transferNumber<[0-9]+>/pa
 
 GET        /draft-submission/:submissionId                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DraftController.onPageLoad(submissionId: String)
 
+GET        /submission-processing-error/:submissionId              uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.SubmissionProcessingErrorController.onPageLoad(submissionId: String)
+
 GET        /draft-submission/:submissionId/delete-draft                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DeleteDraftController.onPageLoad(submissionId: String)
 POST       /draft-submission/:submissionId/delete-draft                         uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.DeleteDraftController.onSubmit(submissionId: String)
 

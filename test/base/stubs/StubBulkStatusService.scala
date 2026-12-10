@@ -17,7 +17,8 @@
 package base.stubs
 
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId}
-import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{RowToFailureMap, Status}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{FailedSubmission, RowToFailureMap, Status}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.BulkStatusService
 
 import scala.concurrent.Future
@@ -30,7 +31,7 @@ class StubBulkStatusService extends BulkStatusService {
   override def getStatus(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[Status]] =
     Future.successful(Option(Processing))
 
-  override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Unit] =
+  override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit] =
     unitF
 
   override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap): Future[Unit] =
@@ -41,5 +42,11 @@ class StubBulkStatusService extends BulkStatusService {
 
   def markAsSuccessful(submissionId: SubmissionId): Future[Unit] =
     unitF
+
+  override def getFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]] =
+    Future.successful(Seq.empty)
+
+  override def getFailedSubmission(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[FailedSubmission]] =
+    Future.successful(None)
 
 }
