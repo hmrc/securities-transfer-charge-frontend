@@ -633,8 +633,13 @@ class SubmissionsViewSpec extends ViewBaseSpec {
       banner.select(".govuk-notification-banner__title").text() mustBe "Important"
     }
 
-    "display the banner heading" in {
+    "display the plural banner heading when more than one submission failed" in {
       banner.select(".govuk-notification-banner__heading").text() mustBe "Your submissions did not process correctly"
+    }
+
+    "display the singular banner heading when one submission failed" in {
+      val singleDoc = view(buildViewModel(), failedSubmissions = failedSubmissions.take(1))
+      singleDoc.select(".govuk-notification-banner__heading").text() mustBe "Your submission did not process correctly"
     }
 
     "list each failed submission with its failed and total transfers" in {

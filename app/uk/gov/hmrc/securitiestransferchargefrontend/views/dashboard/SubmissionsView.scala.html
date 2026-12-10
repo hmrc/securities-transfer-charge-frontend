@@ -42,7 +42,7 @@
 @failedSubmissionLink(failed: FailedSubmission) = {<a class="govuk-notification-banner__link" href="@routes.SubmissionProcessingErrorController.onPageLoad(failed.submissionId.value).url">@failed.submissionId.value</a>}
 
 @failedSubmissionsBanner = {
-    <h3 class="govuk-notification-banner__heading">@messages("submissions.failed.banner.heading")</h3>
+    <h3 class="govuk-notification-banner__heading">@messages(if (failedSubmissions.size == 1) "submissions.failed.banner.heading.single" else "submissions.failed.banner.heading.multiple")</h3>
     <ul class="govuk-list">
         @failedSubmissions.map { failed =>
             <li>@Html(messages("submissions.failed.banner.item", failedSubmissionLink(failed).body, failed.failedTransfers, failed.totalTransfers))</li>

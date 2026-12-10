@@ -164,7 +164,7 @@ class SubmissionsControllerSpec extends SpecBase with MockitoSugar {
         val result = route(application, FakeRequest(GET, submissionsRoute)).value
 
         status(result) mustEqual OK
-        contentAsString(result) must include("Your submissions did not process correctly")
+        contentAsString(result) must include("Your submission did not process correctly")
         contentAsString(result) must include("5 of 5 transfers need submitting again")
         org.mockito.Mockito.verify(mockBulkStatusService).getFailedSubmissions(base.Fixtures.testGroupIdentifier)
       }

@@ -1415,7 +1415,8 @@ submissions.noDraftSubmissions = You have no draft submissions.
 submissions.draftDeleted.banner.title = Success
 submissions.draftDeleted.banner.heading = Draft submission {0} has been deleted.
 submissions.failed.banner.title = Important
-submissions.failed.banner.heading = Your submissions did not process correctly
+submissions.failed.banner.heading.single = Your submission did not process correctly
+submissions.failed.banner.heading.multiple = Your submissions did not process correctly
 submissions.failed.banner.item = Submission {0}: {1} of {2} transfers need submitting again
 
 submissionProcessingError.title = Your submission was not processed
