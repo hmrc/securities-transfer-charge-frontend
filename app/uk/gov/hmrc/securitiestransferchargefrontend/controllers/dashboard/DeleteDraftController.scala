@@ -16,6 +16,7 @@
 
 package uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard
 
+import play.api.Logging
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Result}
 import uk.gov.hmrc.http.UpstreamErrorResponse
@@ -26,10 +27,12 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.FlashKeys
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
 import uk.gov.hmrc.securitiestransferchargefrontend.handlers.ErrorHandler
+import uk.gov.hmrc.securitiestransferchargefrontend.repositories.ProcessingStatusRepository
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.DeleteDraftView
 
 import javax.inject.{Inject, Named}
 import scala.concurrent.{ExecutionContext, Future}
+import scala.util.control.NonFatal
 
 class DeleteDraftController @Inject()(
                                        override val messagesApi: MessagesApi,
@@ -38,8 +41,9 @@ class DeleteDraftController @Inject()(
                                        val controllerComponents: MessagesControllerComponents,
                                        view: DeleteDraftView,
                                        protected val appConfig: FrontendAppConfig,
-                                       protected val errorHandler: ErrorHandler
-                                     )(implicit protected val ec: ExecutionContext) extends FrontendBaseController with I18nSupport with DraftOwnership {
+                                       protected val errorHandler: ErrorHandler,
+                                       processingStatusRepository: ProcessingStatusRepository
+                                     )(implicit protected val ec: ExecutionContext) extends FrontendBaseController with I18nSupport with DraftOwnership with Logging {
 
   def onPageLoad(submissionId: String): Action[AnyContent] = auth.async { implicit request =>
     withOwnDraft(SubmissionId(submissionId)) { userAnswers =>
@@ -51,12 +55,21 @@ class DeleteDraftController @Inject()(
     val id = SubmissionId(submissionId)
     saveAndReturnClient.retrieve(id)
       .flatMap { userAnswers =>
-        if (ownsDraft(userAnswers)) saveAndReturnClient.deleteDraft(id).map(_ => draftDeletedRedirect(id))
+        if (ownsDraft(userAnswers))
+          for {
+            _ <- saveAndReturnClient.deleteDraft(id)
+            _ <- deleteProcessingStatus(id)
+          } yield draftDeletedRedirect(id)
         else notFound
       }
       // A missing draft means it is already gone (e.g. a double-click), so treat it as deleted
       .recover { case UpstreamErrorResponse.WithStatusCode(NOT_FOUND) => draftDeletedRedirect(id) }
   }
+
+  private def deleteProcessingStatus(submissionId: SubmissionId): Future[Unit] =
+    processingStatusRepository.delete(submissionId).recover { case NonFatal(e) =>
+      logger.warn(s"Failed to delete the processing status for deleted draft $submissionId", e)
+    }
 
   private def draftDeletedRedirect(submissionId: SubmissionId): Result =
     Redirect(routes.SubmissionsController.onPageLoad())

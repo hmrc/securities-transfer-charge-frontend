@@ -21,6 +21,9 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.Application
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.FailedSubmission
 import uk.gov.hmrc.securitiestransferchargefrontend.models.pagination.PaginationModel
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionStatus.*
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionSummary
@@ -39,8 +42,10 @@ class SubmissionsViewSpec extends ViewBaseSpec {
   private val viewInstance = app.injector.instanceOf[SubmissionsView]
 
 
-  def view(submissions: SubmissionsViewModel, deletedDraftId: Option[String] = None): Document = Jsoup.parse(
-    viewInstance(submissions, deletedDraftId)(fakeRequest, messages).body
+  def view(submissions: SubmissionsViewModel,
+           deletedDraftId: Option[String] = None,
+           failedSubmissions: Seq[FailedSubmission] = Seq.empty): Document = Jsoup.parse(
+    viewInstance(submissions, deletedDraftId, failedSubmissions)(fakeRequest, messages).body
   )
 
   // Helper method to build SubmissionsViewModel with sensible defaults
@@ -610,6 +615,100 @@ class SubmissionsViewSpec extends ViewBaseSpec {
 
     "keep the Recent submissions tab selected" in {
       doc.select(".govuk-tabs__list-item--selected a").attr("href") mustBe s"#${SubmissionTabIds.Recent}"
+    }
+  }
+
+  "when submissions failed to process" - {
+
+    val failedSubmissions = Seq(
+      FailedSubmission(SubmissionId("STT-100000001"), JourneyType.STF, failedTransfers = 12, totalTransfers = 12),
+      FailedSubmission(SubmissionId("STT-100000002"), JourneyType.SH03, failedTransfers = 3, totalTransfers = 3)
+    )
+    val doc    = view(buildViewModel(), failedSubmissions = failedSubmissions)
+    val banner = doc.select(".govuk-notification-banner")
+
+    "display an Important notification banner" in {
+      banner.size() mustBe 1
+      banner.hasClass("govuk-notification-banner--success") mustBe false
+      banner.select(".govuk-notification-banner__title").text() mustBe "Important"
+    }
+
+    "display the banner heading" in {
+      banner.select(".govuk-notification-banner__heading").text() mustBe "Your submissions did not process correctly"
+    }
+
+    "list each failed submission with its failed and total transfers" in {
+      banner.select("li").eachText().asScala mustBe Seq(
+        "Submission STT-100000001: 12 of 12 transfers need submitting again",
+        "Submission STT-100000002: 3 of 3 transfers need submitting again"
+      )
+    }
+
+    "show each submission ID as a link" in {
+      banner.select("li a.govuk-notification-banner__link").eachText().asScala mustBe Seq("STT-100000001", "STT-100000002")
+    }
+
+    "link each submission ID to its Total Failure page" in {
+      banner.select("li a.govuk-notification-banner__link").eachAttr("href").asScala mustBe Seq(
+        routes.SubmissionProcessingErrorController.onPageLoad("STT-100000001").url,
+        routes.SubmissionProcessingErrorController.onPageLoad("STT-100000002").url
+      )
+    }
+
+    "show the banner above the page heading" in {
+      val mainChildren = doc.select("main").first().getAllElements.asScala
+      mainChildren.indexOf(banner.first()) must be < mainChildren.indexOf(doc.select("h1").first())
+    }
+  }
+
+  "when a draft is an SH03 submission that failed to process" - {
+
+    def summary(id: String, paymentDueBy: Option[String] = None) = SubmissionSummary(
+      submissionId = id,
+      maybePaymentDueBy = paymentDueBy,
+      maybeAgentReference = None,
+      status = if (paymentDueBy.isEmpty) Draft else ReadyToPay,
+      sortDate = LocalDate.parse("2026-12-01")
+    )
+
+    val failedDraft  = summary("STT-FAILED-1")
+    val normalDraft  = summary("STT-DRAFT-1")
+    val submitted    = summary("STT-READY-1", Some("2026-12-31"))
+    val recent       = Seq(failedDraft, normalDraft, submitted)
+
+    val doc = view(SubmissionsViewModel.build(
+      allDrafts = Seq(failedDraft, normalDraft),
+      allRecent = recent,
+      paginationModel = PaginationModel.forSubmissions(totalDrafts = 2, totalRecent = recent.size),
+      failedSubmissionIds = Set("STT-FAILED-1")
+    ))
+
+    def viewHref(tabId: String, submissionId: String): String =
+      doc.select(s"#$tabId tbody tr").asScala
+        .find(_.select("td").first().text() == submissionId).value
+        .select("a.govuk-link").attr("href")
+
+    "link View in the recent submissions table to the Total Failure page" in {
+      viewHref(SubmissionTabIds.Recent, "STT-FAILED-1") mustBe routes.SubmissionProcessingErrorController.onPageLoad("STT-FAILED-1").url
+    }
+
+    "link View in the drafts table to the Total Failure page" in {
+      viewHref(SubmissionTabIds.Drafts, "STT-FAILED-1") mustBe routes.SubmissionProcessingErrorController.onPageLoad("STT-FAILED-1").url
+    }
+
+    "still link other drafts to the draft page" in {
+      viewHref(SubmissionTabIds.Recent, "STT-DRAFT-1") mustBe routes.DraftController.onPageLoad("STT-DRAFT-1").url
+    }
+
+    "still link submitted submissions to their details" in {
+      viewHref(SubmissionTabIds.Recent, "STT-READY-1") mustBe routes.SubmissionDetailsController.onPageLoad("STT-READY-1").url
+    }
+  }
+
+  "when no submissions failed to process" - {
+
+    "not display the Important banner" in {
+      view(buildViewModel()).select(".govuk-notification-banner__title").eachText().asScala must not contain "Important"
     }
   }
 
