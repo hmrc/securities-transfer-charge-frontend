@@ -19,7 +19,7 @@ package uk.gov.hmrc.securitiestransferchargefrontend.navigation.stf.individuals
 import play.api.mvc.Call
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.routes as individualRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.single.routes as individualSingleRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.routes as stfSharedRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.single.routes as stfSingleCyaRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.fileUpload.routes as bulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.STF
@@ -42,7 +42,7 @@ class BackwardsRoutes(defaultPage: Call):
   }
   
   def normalRoutes(page: Page): Option[UserAnswers] => Call = page match {
-    case HowToNotifyAboutSecuritiesTransferPage => _ => dashboardRoutes.DashboardController.onPageLoad()
+    case HowToNotifyAboutSecuritiesTransferPage => _ => stfSharedRoutes.BeforeYouStartController.onPageLoad()
     case ConfirmAddressPage => _ => individualRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad()
     case StfBuyersAddressPage => _ => individualRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad()
     case NameOfSellerPage => _ => individualSingleRoutes.ConfirmAddressController.onPageLoad()
@@ -63,6 +63,7 @@ class BackwardsRoutes(defaultPage: Call):
     case OtherSecuritiesTypePage => _ => individualSingleRoutes.PurchasingSharesController.onPageLoad(NormalMode)
     case AmountPaidForSecuritiesPage => _ => individualSingleRoutes.OtherSecuritiesTypeController.onPageLoad(NormalMode)
     case TotalMarketValuePage => _ => individualSingleRoutes.AmountPaidForSecuritiesController.onPageLoad(NormalMode)
+    case SubmissionProcessingErrorPage => _ => individualSingleRoutes.CheckYourAnswersController.onPageLoad()
     case CheckYourAnswersPage => _.fold(defaultPage) { userAnswers =>
       dataDependent(PurchasingSharesPage, userAnswers) { isPurchasingShares =>
         if (isPurchasingShares) {

@@ -21,9 +21,7 @@ import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.StcAuthEnrolledAction
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.routes as sh03Routes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.routes as stfAgentRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.routes as stfIndividualRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.organisations.routes as stfOrganisationRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.routes as stfSharedRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
 
 import javax.inject.{Inject, Named, Singleton}
@@ -35,16 +33,7 @@ class StartSubmissionController @Inject()(
                                          ) extends FrontendBaseController {
 
   def startStf(): Action[AnyContent] = stcAuthEnrolled { implicit request =>
-    request.affinityGroup match {
-      case AffinityGroup.Individual =>
-        Redirect(stfIndividualRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad())
-
-      case AffinityGroup.Agent =>
-        Redirect(stfAgentRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad())
-
-      case AffinityGroup.Organisation =>
-        Redirect(stfOrganisationRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad())
-    }
+    Redirect(stfSharedRoutes.BeforeYouStartController.onPageLoad())
   }
 
   def startSh03(): Action[AnyContent] =

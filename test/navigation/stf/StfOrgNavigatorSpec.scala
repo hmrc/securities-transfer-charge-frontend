@@ -22,7 +22,7 @@ import org.mockito.Mockito.when
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatestplus.mockito.MockitoSugar.mock
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardroutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.routes as stfSharedRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.organisations.routes as orgRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.organisations.single.routes as orgSingleRoutes
@@ -236,6 +236,11 @@ class StfOrgNavigatorSpec extends SpecBase with ScalaFutures {
 
     "Previous Pages" - {
 
+      "must go from the SubmissionProcessingErrorPage back to Check your answers" in {
+        val result = navigator.previousPage(SubmissionProcessingErrorPage, NormalMode, emptyUserAnswers)
+        result mustBe orgSingleRoutes.CheckYourAnswersController.onPageLoad()
+      }
+
       "must go from a page that doesn't exist in the previous route map to Journey Recovery" in {
         case object UnknownPage extends Page
         val result = navigator.previousPage(UnknownPage, NormalMode, emptyUserAnswers)
@@ -319,9 +324,9 @@ class StfOrgNavigatorSpec extends SpecBase with ScalaFutures {
         result mustBe orgRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad()
       }
 
-      "must go from the HowToNotifyAboutSecuritiesTransferPage to SubmissionsDashboard" in {
+      "must go from the HowToNotifyAboutSecuritiesTransferPage to BeforeYouStart" in {
         val result = navigator.previousPage(HowToNotifyAboutSecuritiesTransferPage, NormalMode, emptyUserAnswers)
-        result mustBe dashboardroutes.DashboardController.onPageLoad()
+        result mustBe stfSharedRoutes.BeforeYouStartController.onPageLoad()
       }
     }
 

@@ -81,6 +81,7 @@ class BackwardsRoutes(defaultPage: Call):
         }
       }
     case RoleAtPurchasingCompanyPage => _ => sh03OrgSingleRoutes.ChargingPointController.onPageLoad(NormalMode)
+    case SubmissionProcessingErrorPage => _ => sh03OrgSingleRoutes.CheckYourAnswersController.onPageLoad()
     case CheckYourAnswersPage => _ => sh03OrgSingleRoutes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode)
 
     case BulkCompanyDetailsPage => _ => sh03OrgRoutes.HowToNotifyAboutShareBuybackController.onPageLoad()

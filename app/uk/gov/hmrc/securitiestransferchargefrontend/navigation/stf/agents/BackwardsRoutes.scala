@@ -17,7 +17,7 @@
 package uk.gov.hmrc.securitiestransferchargefrontend.navigation.stf.agents
 
 import play.api.mvc.Call
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.routes as stfSharedRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.fileUpload.routes as fileUploadRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.bulk.routes as agentBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.routes as agentRoutes
@@ -43,7 +43,7 @@ class BackwardsRoutes(defaultPage: Call):
   
   def normalRoutes(page: Page): Option[UserAnswers] => Call = page match {
 
-    case HowToNotifyAboutSecuritiesTransferPage => _ => dashboardRoutes.DashboardController.onPageLoad()
+    case HowToNotifyAboutSecuritiesTransferPage => _ => stfSharedRoutes.BeforeYouStartController.onPageLoad()
     case AgentReferencePage => _ => agentRoutes.HowToNotifyAboutSecuritiesTransferController.onPageLoad()
     case NameOfBuyerPage => _ => agentSingleRoutes.AgentReferenceController.onPageLoad(NormalMode)
     case StfBuyersAddressPage => _ => agentSingleRoutes.NameOfBuyerController.onPageLoad(NormalMode)
@@ -65,6 +65,7 @@ class BackwardsRoutes(defaultPage: Call):
     case AmountPaidForSecuritiesPage => _ => agentSingleRoutes.OtherSecuritiesTypeController.onPageLoad(NormalMode)
     case DetailsOfThisTransferPage => _ => agentSingleRoutes.PurchasingSharesController.onPageLoad(NormalMode)
     case TotalMarketValuePage => _ => agentSingleRoutes.AmountPaidForSecuritiesController.onPageLoad(NormalMode)
+    case SubmissionProcessingErrorPage => _ => agentSingleRoutes.CheckYourAnswersController.onPageLoad()
     case CheckYourAnswersPage => _.fold(defaultPage) { userAnswers =>
       dataDependent(PurchasingSharesPage, userAnswers) { isPurchasingShares =>
         if (isPurchasingShares) {

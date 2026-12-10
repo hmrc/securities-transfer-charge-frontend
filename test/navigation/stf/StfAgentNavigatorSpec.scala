@@ -22,7 +22,7 @@ import org.mockito.Mockito.when
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatestplus.mockito.MockitoSugar.mock
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardroutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.routes as stfSharedRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.fileUpload.routes as fileUploadRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.bulk.routes as agentBulkRoutes
@@ -33,7 +33,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.models.shared.AgentReference
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.*
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.stf.agents.StfAgentNavigator
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.Page
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.{Page, SubmissionProcessingErrorPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.bulk.{BulkAgentReferencePage, BulkCheckYourAnswersPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.shared.{AgentReferencePage, HowToNotifyAboutSecuritiesTransferPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.single.*
@@ -285,15 +285,20 @@ class StfAgentNavigatorSpec extends SpecBase with ScalaFutures {
 
     "in Previous Pages" - {
 
+      "must go from the SubmissionProcessingErrorPage back to Check your answers" in {
+        val result = navigator.previousPage(SubmissionProcessingErrorPage, NormalMode, emptyUserAnswers)
+        result mustBe agentSingleRoutes.CheckYourAnswersController.onPageLoad()
+      }
+
       "must go from a page that doesn't exist in the previous route map to Journey Recovery" in {
         case object UnknownPage extends Page
         val result = navigator.previousPage(UnknownPage, NormalMode, emptyUserAnswers)
         result mustBe navigator.defaultPage
       }
 
-      "must go from the HowToNotifyAboutSecuritiesTransferPage to SubmissionsDashboard" in {
+      "must go from the HowToNotifyAboutSecuritiesTransferPage to BeforeYouStart" in {
         val result = navigator.previousPage(HowToNotifyAboutSecuritiesTransferPage, NormalMode, emptyUserAnswers)
-        result mustBe dashboardroutes.DashboardController.onPageLoad()
+        result mustBe stfSharedRoutes.BeforeYouStartController.onPageLoad()
       }
 
       "must go from the AgentReferencePage to HowToNotifyAboutSecuritiesTransferPage" in {

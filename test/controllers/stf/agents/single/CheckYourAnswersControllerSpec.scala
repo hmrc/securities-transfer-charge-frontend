@@ -20,7 +20,7 @@ import base.SpecBase
 import base.stubs.StubPersistentNavigator
 import clients.StubEtmpSubmissionClient
 import com.google.inject.name.Names
-import org.mockito.ArgumentMatchers.{any, anyBoolean, eq as eqTo}
+import org.mockito.ArgumentMatchers.{any, anyBoolean}
 import org.mockito.Mockito.{never, verify, when}
 import org.scalatestplus.mockito.MockitoSugar.mock
 import play.api.inject.bind
@@ -34,9 +34,9 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveA
 import uk.gov.hmrc.securitiestransferchargefrontend.models.CheckMode
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.*
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.shared.{CheckYourAnswersPage, HowToNotifyAboutSecuritiesTransferPage}
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.shared.HowToNotifyAboutSecuritiesTransferPage
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.stf.single.*
-import uk.gov.hmrc.securitiestransferchargefrontend.services.TransactionSubmissionService
+import uk.gov.hmrc.securitiestransferchargefrontend.services.{SingleSubmissionOutcome, TransactionSubmissionService}
 
 import java.time.LocalDate
 import scala.concurrent.Future
@@ -146,13 +146,12 @@ class CheckYourAnswersControllerSpec extends SpecBase {
       }
     }
 
-    "must redirect to the error page when the submission fails" in {
+    "must redirect to the submission system failure page when the submission fails" in {
       val mockNavigator = mock[Navigator]
       val mockTransactionSubmissionService = mock[TransactionSubmissionService]
 
       when(mockTransactionSubmissionService.submitSingleStf(using any[StcDataRequest[?]]()))
-        .thenReturn(Future.successful(false))
-      when(mockNavigator.errorPage(any())).thenReturn(testErrorPage)
+        .thenReturn(Future.successful(SingleSubmissionOutcome.SystemFailure))
 
       val application = applicationBuilder(userAnswers = Some(completeUserAnswers))
         .overrides(
@@ -166,10 +165,36 @@ class CheckYourAnswersControllerSpec extends SpecBase {
         val result = route(application, request).value
 
         status(result) mustEqual SEE_OTHER
-        redirectLocation(result).value mustEqual testErrorPage.url
+        redirectLocation(result).value mustEqual uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.SubmissionProcessingErrorController.onSystemFailure().url
 
         verify(mockTransactionSubmissionService).submitSingleStf(using any[StcDataRequest[?]]())
-        verify(mockNavigator).errorPage(eqTo(CheckYourAnswersPage))
+        verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
+        verify(mockNavigator, never()).returnToDashboard(any())
+      }
+    }
+
+    "must redirect to the submission validation failure page when ETMP rejects the submission with a validation error" in {
+      val mockNavigator = mock[Navigator]
+      val mockTransactionSubmissionService = mock[TransactionSubmissionService]
+
+      when(mockTransactionSubmissionService.submitSingleStf(using any[StcDataRequest[?]]()))
+        .thenReturn(Future.successful(SingleSubmissionOutcome.ValidationFailure))
+
+      val application = applicationBuilder(userAnswers = Some(completeUserAnswers))
+        .overrides(
+          bind[Navigator].qualifiedWith(Names.named("agents")).toInstance(mockNavigator),
+          bind[TransactionSubmissionService].toInstance(mockTransactionSubmissionService)
+        )
+        .build()
+
+      running(application) {
+        val request = FakeRequest(POST, routes.CheckYourAnswersController.onSubmit().url)
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+        redirectLocation(result).value mustEqual uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.SubmissionProcessingErrorController.onValidationFailure().url
+
+        verify(mockTransactionSubmissionService).submitSingleStf(using any[StcDataRequest[?]]())
         verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
         verify(mockNavigator, never()).returnToDashboard(any())
       }

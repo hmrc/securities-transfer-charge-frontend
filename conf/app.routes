@@ -314,6 +314,9 @@ POST       /stf/agent/bulk/add-reference                   uk.gov.hmrc.securitie
 GET        /stf/agent/bulk/change/add-reference            uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.bulk.AgentReferenceController.onPageLoad(mode: Mode = CheckMode, reference: String)
 POST       /stf/agent/bulk/change/add-reference            uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.bulk.AgentReferenceController.onSubmit(mode: Mode = CheckMode)
 
+GET        /stf/before-you-start                           uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.BeforeYouStartController.onPageLoad()
+POST       /stf/before-you-start                           uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.BeforeYouStartController.onSubmit()
+
 GET        /sh03/before-you-start                          uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.BeforeYouStartController.onPageLoad()
 POST       /sh03/before-you-start                          uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.BeforeYouStartController.onSubmit()
 
@@ -517,3 +520,6 @@ POST       /draft-submission/:submissionId/delete-draft                         
 GET        /dashboard/submissions/:submissionId/pay                                                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.pay.PaymentController.startPayment(submissionId: String)
 GET        /dashboard/submissions/:submissionId/transfer-$transferNumber<[0-9]+>/pay                uk.gov.hmrc.securitiestransferchargefrontend.controllers.pay.PaymentController.startTransferPayment(submissionId: String, transferNumber: Int)
 GET        /dashboard/submissions/:submissionId/transfer-$transferNumber<[0-9]+>/pay/:chargeRef     uk.gov.hmrc.securitiestransferchargefrontend.controllers.pay.PaymentController.startChargePayment(submissionId: String, transferNumber: Int, chargeRef: String)
+
+GET        /processing-error                            uk.gov.hmrc.securitiestransferchargefrontend.controllers.SubmissionProcessingErrorController.onSystemFailure()
+GET        /submission-processing-error                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.SubmissionProcessingErrorController.onValidationFailure()
