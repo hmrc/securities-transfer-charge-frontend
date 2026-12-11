@@ -100,17 +100,22 @@ class ProcessingStatusRepositorySpec
   }
 
   "findFailedByGroup" - {
-    "must return only the Failed submissions for the group" in {
+    "must return the Failed and PartiallyFailed submissions for the group" in {
       repository.insert(group, submissionA, Processing).futureValue
       repository.update(group, submissionA, Failed, Some("a.xlsx"), Some(4)).futureValue
       repository.insert(group, submissionB, Processing).futureValue
-      repository.update(group, submissionB, PartiallyFailed(Map(1 -> "bad row"))).futureValue
+      repository.update(group, submissionB, PartiallyFailed(Map(1 -> "bad row")), None, Some(3)).futureValue
       repository.insert(otherGroup, SubmissionId("submission-C"), Processing).futureValue
       repository.update(otherGroup, SubmissionId("submission-C"), Failed, None, Some(2)).futureValue
 
       val failed = repository.findFailedByGroup(group).futureValue
-      failed.map(_.submissionId) mustBe Seq(submissionA)
-      failed.head.numberOfRows mustBe Some(4)
+      failed.map(f => f.submissionId -> f.numberOfRows).toSet mustBe Set(submissionA -> Some(4), submissionB -> Some(3))
+    }
+
+    "must not return submissions that are still processing" in {
+      repository.insert(group, submissionA, Processing).futureValue
+
+      repository.findFailedByGroup(group).futureValue mustBe empty
     }
   }
 

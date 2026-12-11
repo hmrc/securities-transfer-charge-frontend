@@ -34,7 +34,7 @@ class StubBulkStatusService extends BulkStatusService {
   override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit] =
     unitF
 
-  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap): Future[Unit] =
+  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit] =
     unitF
 
   override def markAsProcessing(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Unit] =

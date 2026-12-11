@@ -205,5 +205,41 @@ class SubmissionsControllerSpec extends SpecBase with MockitoSugar {
         viewLinks must not contain routes.SubmissionProcessingErrorController.onPageLoad("STT-STF-FAILED").url
       }
     }
+
+    "must show a partial failure in the table with its submitted status, linked to its submission details" in {
+
+      val sh03Partial = SubmissionSummary("STT-SH03-PARTIAL", Some("2027-01-02"), None, uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionStatus.ReadyToPay, java.time.LocalDate.parse("2026-12-01"))
+
+      when(mockDashboardService.getDrafts(any[UserId], any[GroupIdentifier])(any[HeaderCarrier])).thenReturn(Future.successful(Seq.empty))
+      when(mockDashboardService.getOverdue(any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq.empty))
+      when(mockDashboardService.getReadyToPay(any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq(sh03Partial)))
+      when(mockDashboardService.getRecent(any[UserId], any[GroupIdentifier], any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq(sh03Partial)))
+
+      val mockBulkStatusService = mock[BulkStatusService]
+      when(mockBulkStatusService.getFailedSubmissions(any[GroupIdentifier])).thenReturn(Future.successful(Seq(
+        FailedSubmission(SubmissionId("STT-SH03-PARTIAL"), JourneyType.SH03, failedTransfers = 1, totalTransfers = 3, isPartialFailure = true)
+      )))
+
+      val application =
+        applicationBuilder(userAnswers = Some(emptyUserAnswers))
+          .overrides(
+            inject.bind[DashboardService].toInstance(mockDashboardService),
+            inject.bind[BulkStatusService].toInstance(mockBulkStatusService)
+          )
+          .build()
+
+      running(application) {
+        val result = route(application, FakeRequest(GET, submissionsRoute)).value
+        val body   = contentAsString(result)
+        val viewLinks = org.jsoup.Jsoup.parse(body).select("table a.govuk-link").eachAttr("href")
+
+        status(result) mustEqual OK
+        body must include("1 of 3 transfers need submitting again")
+        body must not include "Not submitted"
+        viewLinks must contain(routes.SubmissionDetailsController.onPageLoad("STT-SH03-PARTIAL").url)
+        viewLinks must not contain routes.DraftController.onPageLoad("STT-SH03-PARTIAL").url
+        viewLinks must not contain routes.SubmissionProcessingErrorController.onPageLoad("STT-SH03-PARTIAL").url
+      }
+    }
   }
 }

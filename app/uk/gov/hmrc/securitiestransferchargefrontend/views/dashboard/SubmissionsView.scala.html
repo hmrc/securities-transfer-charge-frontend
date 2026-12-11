@@ -38,8 +38,12 @@
     <h3 class="govuk-notification-banner__heading">@messages("submissions.draftDeleted.banner.heading", submissionId)</h3>
 }
 
-@* The Total Failure page shows STF or SH03 content based on the submission's journey type *@
-@failedSubmissionLink(failed: FailedSubmission) = {<a class="govuk-notification-banner__link" href="@routes.SubmissionProcessingErrorController.onPageLoad(failed.submissionId.value).url">@failed.submissionId.value</a>}
+@* A partial failure links to its submission details. The Total Failure page shows STF or SH03 content based on the submission's journey type *@
+@failedSubmissionHref(failed: FailedSubmission) = @{
+    if (failed.isPartialFailure) routes.SubmissionDetailsController.onPageLoad(failed.submissionId.value).url
+    else routes.SubmissionProcessingErrorController.onPageLoad(failed.submissionId.value).url
+}
+@failedSubmissionLink(failed: FailedSubmission) = {<a class="govuk-notification-banner__link" href="@failedSubmissionHref(failed)">@failed.submissionId.value</a>}
 
 @failedSubmissionsBanner = {
     <h3 class="govuk-notification-banner__heading">@messages(if (failedSubmissions.size == 1) "submissions.failed.banner.heading.single" else "submissions.failed.banner.heading.multiple")</h3>

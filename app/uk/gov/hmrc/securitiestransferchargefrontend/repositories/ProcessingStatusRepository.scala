@@ -110,9 +110,10 @@ class ProcessingStatusRepositoryImpl @Inject()(mongoComponent: MongoComponent, a
       .toFuture()
       .map(_.toMap)
 
+  // Both total and partial failures: Failed is stored as the string "Failed", PartiallyFailed as {"PartiallyFailed": {...}}
   override def findFailedByGroup(group: GroupIdentifier): Future[Seq[ProcessingStatus]] =
     collection
-      .find(Filters.and(byGroupId(group), Filters.equal("status", "Failed")))
+      .find(Filters.and(byGroupId(group), Filters.or(Filters.equal("status", "Failed"), Filters.exists("status.PartiallyFailed"))))
       .toFuture()
 
   override def findFailed(group: GroupIdentifier, submissionId: SubmissionId): Future[Option[ProcessingStatus]] =
