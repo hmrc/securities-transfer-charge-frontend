@@ -27,9 +27,11 @@ import uk.gov.hmrc.securitiestransferchargefrontend.domain.{CredentialId, GroupI
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, Relief, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.JourneyStatus.{SubmissionFailure, SubmissionSuccess}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.{AuditModel, AuditType, SH03PostSubmissionAuditModelBuilder, STFPostSubmissionAuditModelBuilder}
-import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.Address
+import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.HowToNotifyAboutShareBuyback
+import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.{Address, HowToNotifyAboutSecuritiesTransfer}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.ValidatedStcRow
-import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{AffinityData, Agent, Individual, Organisation, SingleTransferAgentDetails, SingleTransferDeclaration, SingleTransferRequest, StfTransaction}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{AffinityData, Agent, Individual, Organisation}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{SingleTransferDeclaration, SingleTransferRequest, StcChargeSuccess}
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{CyaHtmlRepository, ParsedStcRowsRepository, TransactionResponseRepository, UpscanJourneyRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.TransactionSubmissionService.*
 import uk.gov.hmrc.securitiestransferchargefrontend.utils.HeaderCarrierCreator
@@ -140,7 +142,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
       }
 
       _ = response.fold(
-        onSuccess        = handleBulkSuccess(transferType, affinityData, rows.size, reliefs.getOrElse(Seq.empty)),
+        onSuccess        = handleBulkSuccess(transferType, affinityData, rows, reliefs.getOrElse(Seq.empty)),
         onPartialFailure = handleBulkPartialFailure(transferType),
         onFailure        = uploadedFileName.flatMap(fileName => handleBulkFailure(submissionId, fileName, rows.size))
       )
@@ -149,6 +151,8 @@ final class TransactionSubmissionServiceImpl @Inject()(
   }
 
   private val submissionFailure: Future[SubmissionCreateResponse] = Future.successful(SubmissionCreateResponseFailure)
+
+  private val maxTransfersPerBatch = 100
 
   // The relief percentage submitted comes from the list of reliefs, so without it nothing is sent. The same list is
   // used for the post-submission audit data, so it is only fetched once per submission.
@@ -243,8 +247,9 @@ final class TransactionSubmissionServiceImpl @Inject()(
       case None => Future.successful(None)
     }
 
-  private def handleBulkSuccess(transferType: TransferType, affinityData: AffinityData, totalTransfers: Int, reliefs: Seq[Relief])(successResponse: SubmissionCreateResponseSuccess)
-                                 (implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
+  private def handleBulkSuccess(transferType: TransferType, affinityData: AffinityData, rows: Seq[ValidatedStcRow], reliefs: Seq[Relief])
+                               (successResponse: SubmissionCreateResponseSuccess)
+                               (implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
     val (subscriptionId, affinityGroup, credentialId) = extractComponentsFrom(request)
     val submissionId = successResponse.submissionId
     logger.info(s"Successful response from ETMP for ${transferType.toString} bulk submission ${submissionId}")
@@ -252,7 +257,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
     auditService.audit(AuditModel(SubmissionSuccess, subscriptionId, affinityGroup, credentialId, Some(submissionId), AuditType.fromTransferType(transferType)))
     saveAndReturnClient.deleteDraft(submissionId)
     sendBulkSubmissionDataToNRS(submissionId,successResponse.utrn)
-    sendSubmissionDataToAudit(transferType, affinityData, successResponse, reliefs, totalTransfers)
+    sendBulkSubmissionDataToAudit(transferType, affinityData, rows, successResponse, reliefs)
   }
 
   private def sendBulkSubmissionDataToNRS(submissionId: SubmissionId, utrn: String)(using request: StcDataRequest[?], hc: HeaderCarrier): Future[Unit] =
@@ -326,90 +331,92 @@ final class TransactionSubmissionServiceImpl @Inject()(
     transferType: TransferType,
     affinityData: AffinityData,
     successResponse: SubmissionCreateResponseSuccess,
-    reliefs: Seq[Relief],
-    totalTransfers: Int = 1
+    reliefs: Seq[Relief]
   )(implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
     transferType match {
       case STF =>
         etmpSubmissionService.getSubmissionDataStf(request.userAnswers, affinityData, reliefs).foreach {
           case (stfRequest, stfTransaction) =>
-            val stfRequests = (0 until totalTransfers).map(_ => stfRequest)
-            val etmpResponses = (0 until totalTransfers).map(_ => successResponse)
-            sendAuditSTF(stfRequests, etmpResponses, stfRequest.agentDetails, stfTransaction)
+            sendAuditSTF(Seq(stfRequest -> stfTransaction.purchasingShares), successResponse.charges, HowToNotifyAboutSecuritiesTransfer.OneAtATime)
         }
       case SH03 =>
         etmpSubmissionService.getSubmissionDataSh03(request.userAnswers, affinityData, reliefs).foreach {
           case (declaration, sh03Request) =>
-            val sh03Requests = (0 until totalTransfers).map(_ => sh03Request)
-            val etmpResponses = (0 until totalTransfers).map(_ => successResponse)
-            sendAuditSH03(sh03Requests, etmpResponses, declaration, sh03Request.agentDetails)
+            sendAuditSH03(Seq(sh03Request), successResponse.charges, declaration, HowToNotifyAboutShareBuyback.OneAtATime)
+        }
+      case _ => ()
+    }
+  }
+
+  private def sendBulkSubmissionDataToAudit(
+    transferType: TransferType,
+    affinityData: AffinityData,
+    rows: Seq[ValidatedStcRow],
+    successResponse: SubmissionCreateResponseSuccess,
+    reliefs: Seq[Relief]
+  )(implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
+    transferType match {
+      case STF =>
+        val stfRequests = etmpSubmissionService.getBulkSubmissionDataStf(rows, request.userAnswers, affinityData, reliefs)
+        val transfers = rows.zip(stfRequests).map((row, stfRequest) => stfRequest -> row.parsedRow.purchasingShares.contains(true))
+        sendAuditSTF(transfers, successResponse.charges, HowToNotifyAboutSecuritiesTransfer.MoreThanOneAtATime)
+      case SH03 =>
+        etmpSubmissionService.getBulkSubmissionDataSh03(rows, request.userAnswers, affinityData, reliefs).foreach {
+          case (declaration, sh03Requests) =>
+            sendAuditSH03(sh03Requests, successResponse.charges, declaration, HowToNotifyAboutShareBuyback.MoreThanOneAtATime)
         }
       case _ => ()
     }
   }
 
   private def sendAuditSTF(
-    stfRequests: Seq[SingleTransferRequest],
-    etmpResponses: Seq[SubmissionCreateResponseSuccess],
-    agentDetails: Option[SingleTransferAgentDetails],
-    stfTransaction: StfTransaction
+    transfers: Seq[(SingleTransferRequest, Boolean)],
+    charges: Seq[StcChargeSuccess],
+    transferMethod: HowToNotifyAboutSecuritiesTransfer
   )(implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
-    val totalRequests = stfRequests.size
-    val maxTransfersPerBatch = 100
-    val totalBatches = Math.ceil(totalRequests.toDouble / maxTransfersPerBatch).toInt
-    
-    (0 until totalBatches).foreach { batchIndex =>
-      val batchStart = batchIndex * maxTransfersPerBatch
-      val batchEnd = Math.min(batchStart + maxTransfersPerBatch, totalRequests)
-      val batchRequests = stfRequests.slice(batchStart, batchEnd)
-      val batchResponses = etmpResponses.slice(batchStart, batchEnd)
-      val currentBatch = batchIndex + 1
-      
+    val agentDetails = transfers.headOption.flatMap(_._1.agentDetails)
+    val batches = transfers.grouped(maxTransfersPerBatch).toSeq
+
+    batches.zipWithIndex.foreach { case (batch, batchIndex) =>
       val auditModel = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         agentDetails = agentDetails,
-        stfRequests = batchRequests,
-        etmpResponses = batchResponses,
-        stfTransaction = stfTransaction,
+        transfers = batch,
+        charges = charges,
+        transferMethod = transferMethod,
         request = request,
-        totalBatches = totalBatches,
-        totalTransfers = totalRequests,
-        currentBatch = currentBatch,
-        batchStartIndex = batchStart
+        totalBatches = batches.size,
+        totalTransfers = transfers.size,
+        currentBatch = batchIndex + 1,
+        batchStartIndex = batchIndex * maxTransfersPerBatch
       )
-      
+
       auditService.audit(auditModel)
     }
   }
 
   private def sendAuditSH03(
     sh03Requests: Seq[SingleTransferRequest],
-    etmpResponses: Seq[SubmissionCreateResponseSuccess],
+    charges: Seq[StcChargeSuccess],
     declaration: SingleTransferDeclaration,
-    agentDetails: Option[SingleTransferAgentDetails]
+    transferMethod: HowToNotifyAboutShareBuyback
   )(implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
-    val totalRequests = sh03Requests.size
-    val maxTransfersPerBatch = 100
-    val totalBatches = Math.ceil(totalRequests.toDouble / maxTransfersPerBatch).toInt
-    
-    (0 until totalBatches).foreach { batchIndex =>
-      val batchStart = batchIndex * maxTransfersPerBatch
-      val batchEnd = Math.min(batchStart + maxTransfersPerBatch, totalRequests)
-      val batchRequests = sh03Requests.slice(batchStart, batchEnd)
-      val batchResponses = etmpResponses.slice(batchStart, batchEnd)
-      val currentBatch = batchIndex + 1
-      
+    val agentDetails = sh03Requests.headOption.flatMap(_.agentDetails)
+    val batches = sh03Requests.grouped(maxTransfersPerBatch).toSeq
+
+    batches.zipWithIndex.foreach { case (batch, batchIndex) =>
       val auditModel = SH03PostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         declaration = declaration,
         agentDetails = agentDetails,
-        sh03Requests = batchRequests,
-        etmpResponses = batchResponses,
+        sh03Requests = batch,
+        charges = charges,
+        transferMethod = transferMethod,
         request = request,
-        totalBatches = totalBatches,
-        totalTransfers = totalRequests,
-        currentBatch = currentBatch,
-        batchStartIndex = batchStart
+        totalBatches = batches.size,
+        totalTransfers = sh03Requests.size,
+        currentBatch = batchIndex + 1,
+        batchStartIndex = batchIndex * maxTransfersPerBatch
       )
-      
+
       auditService.audit(auditModel)
     }
   }

@@ -19,10 +19,11 @@ package services
 import base.stubs.StubReliefsService
 import base.stubs.StubBulkStatusService
 import base.{AuditTestSupport, FileUploadFixtures, Fixtures, SpecBase}
-import org.mockito.ArgumentMatchers.{any, eq as eqTo}
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.{any, isA, eq as eqTo}
 import org.mockito.Mockito
 import org.mockito.Mockito.*
-import org.scalatest.BeforeAndAfterEach
+import org.scalatest.{BeforeAndAfterEach, LoneElement}
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.must.Matchers
@@ -32,12 +33,16 @@ import play.twirl.api.HtmlFormat
 import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.securitiestransferchargefrontend.clients.SaveAndReturnClient
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.{IndividualUniqueIdentifier, OrganisationUniqueIdentifier, StcAuthorisedRequest, StcDataRequest}
-import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId, SubscriptionId}
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.{AgentUniqueIdentifier, IndividualUniqueIdentifier, OrganisationUniqueIdentifier, StcAuthorisedRequest, StcDataRequest}
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId, SubscriptionId, TransferType}
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.TransferType.{SH03, STF}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, UserAnswers}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.{JsonAuditModel, SH03PostSubmissionAuditModel, STFPostSubmissionAuditModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.bulk.CompanyDetails as BulkCompanyDetails
+import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.{AlfAddress, AlfConfirmedAddress, Country, SecuritiesTarget, TaxRate}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.ValidatedStcRow
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.upscan.FileUpload
-import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.AffinityData
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{AffinityData, RowTransforms, SingleTransferAgentDetails, SingleTransferDeclaration, SingleTransferRequest, StcChargeSuccess, StfTransaction}
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{CyaHtmlData, CyaHtmlRepository, ParsedStcRowsRepository, TransactionResponseRepository, UpscanJourneyRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.*
 import uk.gov.hmrc.securitiestransferchargefrontend.utils.HeaderCarrierCreator
@@ -45,8 +50,10 @@ import uk.gov.hmrc.securitiestransferchargefrontend.models.Relief
 
 import java.time.LocalDate
 import scala.concurrent.Future
+import scala.jdk.CollectionConverters.*
+import scala.util.Random
 
-class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase with ScalaFutures with MockitoSugar with BeforeAndAfterEach with AuditTestSupport with FileUploadFixtures:
+class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase with ScalaFutures with MockitoSugar with BeforeAndAfterEach with AuditTestSupport with FileUploadFixtures with LoneElement:
 
   trait TestSetup {
     implicit val dataRequest: StcDataRequest[AnyContent] = mock[StcDataRequest[AnyContent]]
@@ -118,6 +125,10 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
     when(mockEtmpSubmissionService.getSubmissionDataStf(any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
       .thenReturn(None)
     when(mockEtmpSubmissionService.getSubmissionDataSh03(any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
+      .thenReturn(None)
+    when(mockEtmpSubmissionService.getBulkSubmissionDataStf(any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
+      .thenReturn(Seq.empty)
+    when(mockEtmpSubmissionService.getBulkSubmissionDataSh03(any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
       .thenReturn(None)
 
     when(mockStcAuthorisedRequest.groupIdentifier).thenReturn(Fixtures.testGroupIdentifier.value)
@@ -491,4 +502,171 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       }
     }
 
+  }
+
+  "The post-submission audit, for every journey and affinity group, should" - {
+
+    val journeysAndAffinities = Seq(
+      (STF, AffinityGroup.Individual),
+      (STF, AffinityGroup.Organisation),
+      (STF, AffinityGroup.Agent),
+      (SH03, AffinityGroup.Organisation),
+      (SH03, AffinityGroup.Agent)
+    )
+
+    case class AuditedCharge(transferNumber: Int, utrn: String, chargeReference: String, chargeType: Option[String], description: String, amount: BigDecimal, dueDate: String)
+    case class AuditedBatch(currentBatch: Int, totalBatches: Int, totalTransfers: Int, transferMethod: String, affinityGroup: String, reference: String, versionNumber: Int,
+                            transfers: Seq[(Int, Seq[AuditedCharge])], purchasingShares: Seq[Boolean])
+
+    def agentDetailsFor(affinityGroup: AffinityGroup): Option[SingleTransferAgentDetails] =
+      Option.when(affinityGroup == AffinityGroup.Agent)(
+        SingleTransferAgentDetails("Good Agent", Some("1 Agent Street"), None, None, None, "ZZ1 1ZZ", "GB", "07777777777", "agent@example.com", Some("AGENT-REF"))
+      )
+
+    def expectedReference(affinityGroup: AffinityGroup): String = agentDetailsFor(affinityGroup).flatMap(_.clientReference).getOrElse("")
+
+    class AuditSetup(affinityGroup: AffinityGroup) extends TestSetup {
+      private val agentDetails = agentDetailsFor(affinityGroup)
+      when(mockStcAuthorisedRequest.affinityGroup).thenReturn(affinityGroup)
+      when(mockStcAuthorisedRequest.uniqueIdentifier).thenReturn(affinityGroup match {
+        case AffinityGroup.Individual   => IndividualUniqueIdentifier(Fixtures.testNino)
+        case AffinityGroup.Organisation => OrganisationUniqueIdentifier(Some(Fixtures.testUtr))
+        case _                          => AgentUniqueIdentifier(Some(Fixtures.testArn))
+      })
+      when(mockStcAuthorisedRequest.credentialId).thenReturn(Fixtures.testCredentialId)
+      val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
+
+      private val reliefs = Seq(Relief("Group relief", 100))
+      private val address = AlfConfirmedAddress("audit-ref", Some("id"), AlfAddress(List("5 High Street", "Leeds"), "LS1 1AA", Country("United Kingdom", "GB")))
+      private val stfTransaction = StfTransaction(
+        agentReference = None, confirmedAddress = None, nameOfBuyer = Some("John Smith"), buyerAddress = Some(address),
+        nameOfSeller = "Helen Jones", sellerAddress = address, connectedPersons = false, applyingForRelief = false,
+        whatReliefAreYouApplyingFor = None, securitiesTarget = SecuritiesTarget("Business 1", Some("12345678")), chargingPoint = LocalDate.of(2026, 6, 15),
+        taxRate = TaxRate.HalfPercent, purchasingShares = true, detailsOfThisTransfer = None, otherSecuritiesType = None,
+        amountPaidForSecurities = Some(BigDecimal(8000)), totalMarketValue = None
+      )
+      private val declaration = SingleTransferDeclaration(None, None, "John Bull", "10 High Street", None, None, None, "BL2 5TT", "UK", None, true)
+
+      private def stfRequest(row: ValidatedStcRow): SingleTransferRequest =
+        RowTransforms.fromValidatedStcRowToStfRequest(row.parsedRow, Fixtures.individualAffinityData, reliefs, None).copy(agentDetails = agentDetails)
+
+      private def sh03Request(row: ValidatedStcRow): SingleTransferRequest =
+        RowTransforms.fromValidatedStcRowToSh03Request(BulkCompanyDetails("Bulk Co Ltd", "87654321"))(row.parsedRow, Fixtures.individualAffinityData, reliefs).copy(agentDetails = agentDetails)
+
+      def etmpReturns(charges: Seq[StcChargeSuccess]): Future[SubmissionCreateResponse] =
+        Future.successful(SubmissionCreateResponseSuccess(submissionId, testUtrn, charges.map(_.chargeReference), charges.map(_.chargeAmount).sum, LocalDate.now(), None, charges))
+
+      def submitBulk(journey: TransferType, rows: Seq[ValidatedStcRow], etmpResponse: Future[SubmissionCreateResponse]): Boolean = journey match {
+        case STF =>
+          when(mockEtmpSubmissionService.submitBulkStf(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier]))
+            .thenReturn(etmpResponse)
+          when(mockEtmpSubmissionService.getBulkSubmissionDataStf(any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
+            .thenReturn(rows.map(stfRequest))
+          service.submitBulkStf(rows).futureValue
+        case _ =>
+          when(mockEtmpSubmissionService.submitBulkSH03(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier]))
+            .thenReturn(etmpResponse)
+          when(mockEtmpSubmissionService.getBulkSubmissionDataSh03(any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
+            .thenReturn(Some(declaration -> rows.map(sh03Request)))
+          service.submitBulkSh03(rows).futureValue
+      }
+
+      def submitSingle(journey: TransferType, charges: Seq[StcChargeSuccess]): SingleSubmissionOutcome = {
+        val row = ValidatedStcRow.withNoErrors(Fixtures.testValidatedStcRow.parsedRow.copy(rowNumber = 1))
+        journey match {
+          case STF =>
+            when(mockEtmpSubmissionService.submitSingleStf(any[SubscriptionId], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier]))
+              .thenReturn(etmpReturns(charges))
+            when(mockEtmpSubmissionService.getSubmissionDataStf(any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
+              .thenReturn(Some(stfRequest(row) -> stfTransaction))
+            service.submitSingleStf.futureValue
+          case _ =>
+            when(mockEtmpSubmissionService.submitSingleSh03(any[SubscriptionId], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier]))
+              .thenReturn(etmpReturns(charges))
+            when(mockEtmpSubmissionService.getSubmissionDataSh03(any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
+              .thenReturn(Some(declaration -> sh03Request(row)))
+            service.submitSingleSh03.futureValue
+        }
+      }
+
+      def sentSubmissionAudits(): Seq[AuditedBatch] = {
+        val captor = ArgumentCaptor.forClass(classOf[JsonAuditModel])
+        verify(mockAuditService, atLeastOnce()).audit(captor.capture())(any())
+        captor.getAllValues.asScala.toSeq.collect {
+          case STFPostSubmissionAuditModel(d) =>
+            AuditedBatch(d.currentBatch, d.totalBatches, d.totalTransfers, d.transferMethod, d.affinityGroup, d.reference, d.versionNumber, d.transfers.map { t =>
+              t.transferNumber -> t.transferCharges.map(c => AuditedCharge(c.transferNumber, c.uniqueTransferReferenceNumber, c.chargeReference, Some(c.chargeType), c.chargeTypeDescription, c.chargeAmount, c.chargeDueDate))
+            }, d.transfers.map(_.transferDetails.buyerPurchasingShares))
+          case SH03PostSubmissionAuditModel(d) =>
+            AuditedBatch(d.currentBatch, d.totalBatches, d.totalTransfers, d.transferMethod, d.affinityGroup, d.reference, d.versionNumber, d.transfers.map { t =>
+              t.transferNumber -> t.transferCharges.map(c => AuditedCharge(c.transferNumber, c.uniqueTransferReferenceNumber, c.chargeReference, None, c.chargeTypeDescription, c.chargeAmount, c.chargeDueDate))
+            }, Seq.empty)
+        }
+      }
+
+      def audited(journey: TransferType, transferNumber: Int)(charge: StcChargeSuccess): AuditedCharge =
+        AuditedCharge(transferNumber, charge.utrn, charge.chargeReference, Option.when(journey == STF)(charge.chargeType),
+          charge.chargeTypeDescription, charge.chargeAmount, charge.chargeDueDate)
+    }
+
+    val chargeKinds = Seq("STT" -> "Stamp Taxes on Transfers", "LFP" -> "Late filing penalty", "LPP" -> "Late payment penalty", "LPI" -> "Late payment interest")
+
+    def randomCharges(random: Random, rows: Seq[ValidatedStcRow]): Seq[StcChargeSuccess] =
+      random.shuffle(rows.flatMap { row =>
+        val recordId = row.parsedRow.rowNumber
+        random.shuffle(chargeKinds).take(1 + random.nextInt(3)).map { case (chargeType, description) =>
+          StcChargeSuccess(recordId, s"UTRN$recordId", description, s"XREF$recordId-$chargeType", chargeType,
+            BigDecimal(random.nextInt(100000)) / 100, s"2026-06-${10 + random.nextInt(18)}")
+        }
+      })
+
+    journeysAndAffinities.foreach { case (journey, affinityGroup) =>
+
+      s"send 699 random $journey transfers for $affinityGroup in batches of 100, each with all its charges and the right numbers" in new AuditSetup(affinityGroup) {
+        val uploaded = (4 to 702).map(n => ValidatedStcRow.withNoErrors(Fixtures.testValidatedStcRow.parsedRow.copy(rowNumber = n, purchasingShares = Some(n % 2 == 0))))
+        val charges = randomCharges(new Random(699), uploaded)
+
+        submitBulk(journey, uploaded, etmpReturns(charges)) mustBe true
+
+        val batches = sentSubmissionAudits()
+        batches.map(b => (b.currentBatch, b.totalBatches, b.totalTransfers, b.transfers.size)) mustBe
+          (1 to 7).map(batch => (batch, 7, 699, if batch == 7 then 99 else 100))
+        batches.map(b => (b.transferMethod, b.affinityGroup, b.reference, b.versionNumber)).distinct mustBe
+          Seq(("moreThanOneAtATime", affinityGroup.toString, expectedReference(affinityGroup), 0))
+        if journey == STF then batches.flatMap(_.purchasingShares) mustBe uploaded.map(_.parsedRow.rowNumber % 2 == 0)
+
+        val transfers = batches.flatMap(_.transfers)
+        transfers.map(_._1) mustBe (1 to 699)
+        transfers.foreach { case (transferNumber, auditedCharges) =>
+          val recordId = transferNumber + 3
+          auditedCharges mustBe charges.filter(_.recordId == recordId).map(audited(journey, transferNumber))
+        }
+        transfers.map(_._2.size).sum mustBe charges.size
+      }
+
+      s"send no $journey transfer audit for $affinityGroup when ETMP accepts only some of the rows" in new AuditSetup(affinityGroup) {
+        val partialFailure = SubmissionCreateResponsePartialFailure(submissionId, Seq("XREF4-STT"), Map(5 -> "001: invalid row"), 123.45, LocalDate.now(), None)
+        val uploaded = Seq(4, 5).map(n => ValidatedStcRow.withNoErrors(Fixtures.testValidatedStcRow.parsedRow.copy(rowNumber = n)))
+
+        submitBulk(journey, uploaded, Future.successful(partialFailure)) mustBe false
+
+        verify(mockAuditService, never()).audit(isA(classOf[STFPostSubmissionAuditModel]))(any())
+        verify(mockAuditService, never()).audit(isA(classOf[SH03PostSubmissionAuditModel]))(any())
+      }
+
+      s"send a single $journey transfer for $affinityGroup with every charge ETMP returned" in new AuditSetup(affinityGroup) {
+        val charges = Seq(
+          StcChargeSuccess(1, "UTRN1", "Stamp Taxes on Transfers", "XREF1-STT", "STT", BigDecimal("177.00"), "2026-06-09"),
+          StcChargeSuccess(1, "UTRN1", "Late filing penalty", "XREF1-LFP", "LFP", BigDecimal("100.00"), "2026-06-15"),
+          StcChargeSuccess(1, "UTRN1", "Late payment interest", "XREF1-LPI", "LPI", BigDecimal("5.00"), "2026-06-20")
+        )
+
+        submitSingle(journey, charges) mustBe SingleSubmissionOutcome.Submitted
+
+        val audit = sentSubmissionAudits().loneElement
+        (audit.currentBatch, audit.totalBatches, audit.totalTransfers, audit.transferMethod, audit.affinityGroup, audit.reference, audit.versionNumber) mustBe
+          (1, 1, 1, "oneAtATime", affinityGroup.toString, expectedReference(affinityGroup), 0)
+        audit.transfers mustBe Seq(1 -> charges.map(audited(journey, 1)))
+      }
+    }
   }

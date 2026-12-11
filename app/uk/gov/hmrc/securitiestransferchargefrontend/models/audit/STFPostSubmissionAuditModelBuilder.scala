@@ -17,11 +17,8 @@
 package uk.gov.hmrc.securitiestransferchargefrontend.models.audit
 
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
-import uk.gov.hmrc.securitiestransferchargefrontend.models.search.EtmpSuccessResponseExtensions.ChargeType
-import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.HowToNotifyAboutShareBuyback
+import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.HowToNotifyAboutSecuritiesTransfer
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.*
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.HowToNotifyAboutShareBuybackPage
-import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
 
 import java.time.format.DateTimeFormatter
 
@@ -31,37 +28,32 @@ object STFPostSubmissionAuditModelBuilder {
 
   def buildSubmissionAuditModel(
     agentDetails: Option[SingleTransferAgentDetails],
-    stfRequests: Seq[SingleTransferRequest],
-    etmpResponses: Seq[SubmissionCreateResponseSuccess],
-    stfTransaction: StfTransaction,
+    transfers: Seq[(SingleTransferRequest, Boolean)],
+    charges: Seq[StcChargeSuccess],
+    transferMethod: HowToNotifyAboutSecuritiesTransfer,
     request: StcDataRequest[_],
-    totalBatches: Int = 1,
-    totalTransfers: Int = 1,
-    currentBatch: Int = 1,
-    batchStartIndex: Int = 0,
-    versionNumber: Int = 0,
-    chargeType: String = "STT",
-    chargeTypeDescription: String = ChargeType.tax
+    totalBatches: Int,
+    totalTransfers: Int,
+    currentBatch: Int,
+    batchStartIndex: Int
   ): STFPostSubmissionAuditModel = {
-    
-    val transfers = stfRequests.zip(etmpResponses).zipWithIndex.map { case ((stfRequest, etmpResponse), index) =>
-      buildTransfer(
-        transferNumber = batchStartIndex + index + 1,
-        stfRequest = stfRequest,
-        etmpResponse = etmpResponse,
-        stfTransaction = stfTransaction,
-        chargeType = chargeType,
-        chargeTypeDescription = chargeTypeDescription
+
+    val chargesByRecordId = charges.groupBy(_.recordId)
+
+    val auditTransfers = transfers.zipWithIndex.map { case ((stfRequest, purchasingShares), index) =>
+      val transferNumber = batchStartIndex + index + 1
+
+      Transfer(
+        transferNumber = transferNumber,
+        mainBuyersDetails = buildMainBuyersDetails(stfRequest),
+        mainSellerDetails = buildMainSellerDetails(stfRequest),
+        transferDetails = buildTransferDetails(stfRequest, purchasingShares),
+        transferCharges = buildTransferCharges(transferNumber, chargesByRecordId.getOrElse(stfRequest.recordId, Seq.empty))
       )
     }
 
-    val transferMethod = request.userAnswers
-      .get(HowToNotifyAboutShareBuybackPage)
-      .map(_.toString)
-      .getOrElse("")
-
     val auditDetail = STFPostSubmissionAuditDetail(
-      transferMethod = transferMethod,
+      transferMethod = transferMethod.toString,
       subscriptionId = request.request.subscriptionId.value,
       submissionId = request.userAnswers.submissionId.value,
       credentialId = request.request.credentialId.value,
@@ -69,35 +61,12 @@ object STFPostSubmissionAuditModelBuilder {
       totalBatches = totalBatches,
       totalTransfers = totalTransfers,
       currentBatch = currentBatch,
-      versionNumber = versionNumber,
+      versionNumber = 0,
       reference = agentDetails.flatMap(_.clientReference).getOrElse(""),
-      transfers = transfers
+      transfers = auditTransfers
     )
 
     STFPostSubmissionAuditModel(auditDetail = auditDetail)
-  }
-
-  private def buildTransfer(
-    transferNumber: Int,
-    stfRequest: SingleTransferRequest,
-    etmpResponse: SubmissionCreateResponseSuccess,
-    stfTransaction: StfTransaction,
-    chargeType: String,
-    chargeTypeDescription: String
-  ): Transfer = {
-    
-    val mainBuyersDetails = buildMainBuyersDetails(stfRequest)
-    val mainSellerDetails = buildMainSellerDetails(stfRequest)
-    val transferDetails = buildTransferDetails(stfRequest, stfTransaction)
-    val transferCharges = buildTransferCharges(transferNumber, etmpResponse, chargeType, chargeTypeDescription)
-
-    Transfer(
-      transferNumber = transferNumber,
-      mainBuyersDetails = mainBuyersDetails,
-      mainSellerDetails = mainSellerDetails,
-      transferDetails = transferDetails,
-      transferCharges = Seq(transferCharges)
-    )
   }
 
   private def buildMainBuyersDetails(stfRequest: SingleTransferRequest): MainBuyersDetails = {
@@ -146,7 +115,7 @@ object STFPostSubmissionAuditModelBuilder {
     }
   }
 
-  private def buildTransferDetails(stfRequest: SingleTransferRequest, stfTransaction: StfTransaction): TransferDetails = {
+  private def buildTransferDetails(stfRequest: SingleTransferRequest, purchasingShares: Boolean): TransferDetails = {
     val txnDetails = stfRequest.transactionDetails
     
     TransferDetails(
@@ -157,31 +126,27 @@ object STFPostSubmissionAuditModelBuilder {
       companyRegistrationNumber = txnDetails.companyRegistrationNumber.getOrElse(""),
       chargingPointDate = txnDetails.originalChargingPoint.format(dateFormatter),
       taxRate = getTaxRateValue(stfRequest.mainBuyerDetails.taxRate),
-      buyerPurchasingShares = stfTransaction.purchasingShares,
-      typeOfSecurity = if(stfTransaction.purchasingShares) "" else txnDetails.typeOfSecurity,
+      buyerPurchasingShares = purchasingShares,
+      typeOfSecurity = if(purchasingShares) "" else txnDetails.typeOfSecurity,
       numberOfShares = BigDecimal(txnDetails.numberOfShares),
-      typeOfShares = if(stfTransaction.purchasingShares) txnDetails.typeOfSecurity else "",
+      typeOfShares = if(purchasingShares) txnDetails.typeOfSecurity else "",
       amountPaid = txnDetails.considerationActual,
       marketValue = txnDetails.marketValue.getOrElse(BigDecimal(0))
     )
   }
 
-  private def buildTransferCharges(
-    transferNumber: Int,
-    etmpResponse: SubmissionCreateResponseSuccess,
-    chargeType: String,
-    chargeTypeDescription: String
-  ): TransferCharges = {
-    TransferCharges(
-      transferNumber = transferNumber,
-      uniqueTransferReferenceNumber = etmpResponse.utrn,
-      chargeAmount = etmpResponse.taxDue,
-      chargeType = chargeType,
-      chargeTypeDescription = chargeTypeDescription,
-      chargeReference = etmpResponse.chargeReferences.headOption.getOrElse(""),
-      chargeDueDate = etmpResponse.paymentDueBy.format(dateFormatter)
-    )
-  }
+  private def buildTransferCharges(transferNumber: Int, charges: Seq[StcChargeSuccess]): Seq[TransferCharges] =
+    charges.map { charge =>
+      TransferCharges(
+        transferNumber = transferNumber,
+        uniqueTransferReferenceNumber = charge.utrn,
+        chargeAmount = charge.chargeAmount,
+        chargeType = charge.chargeType,
+        chargeTypeDescription = charge.chargeTypeDescription,
+        chargeReference = charge.chargeReference,
+        chargeDueDate = charge.chargeDueDate
+      )
+    }
 
   private def getTaxRateValue(taxRate: BuyerTaxRate): BigDecimal = {
     taxRate match {
