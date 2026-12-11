@@ -55,8 +55,8 @@ class YourFileWillNotBeSavedController @Inject()(
     implicit request =>
       // Continue my submission goes to check your answers, which sends the user to any missing answer.
       // The back link uses the browser history, so it goes to the page the user clicked Save and return on.
-      (templateInstructions, checkYourAnswers) match {
-        case (Some(_), Some(continueCall)) =>
+      checkYourAnswers match {
+        case Some(continueCall) =>
           val deletion = DraftDeletion.from(request.userAnswers, clock, appConfig.draftTtlDays)
           Ok(view(YourFileWillNotBeSavedViewModel(deletion, continueCall)))
 
