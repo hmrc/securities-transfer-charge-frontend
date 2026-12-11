@@ -60,6 +60,11 @@ class SubmissionProcessingErrorViewSpec extends ViewBaseSpec {
       val link = doc.select("a.govuk-link").asScala.find(_.text() == "Return to dashboard").value
       link.attr("href") mustBe dashboardRoutes.DashboardController.onPageLoad().url
     }
+    "has the button and the Return to dashboard link side by side in a button group" in {
+      val group = doc.select("div.govuk-button-group")
+      group.select("a.govuk-button").text() mustBe "Continue submission"
+      group.select("a.govuk-link").text() mustBe "Return to dashboard"
+    }
     "has a back link to Check your answers" in { doc.select(".govuk-back-link").attr("href") mustBe cya.url }
   }
 
@@ -79,6 +84,11 @@ class SubmissionProcessingErrorViewSpec extends ViewBaseSpec {
     }
     "has a Return to dashboard link" in {
       doc.select("a.govuk-link").asScala.exists(_.text() == "Return to dashboard") mustBe true
+    }
+    "has the button and the Return to dashboard link side by side in a button group" in {
+      val group = doc.select("div.govuk-button-group")
+      group.select("a.govuk-button").text() mustBe "Go to draft"
+      group.select("a.govuk-link").text() mustBe "Return to dashboard"
     }
     "has a back link to Check your answers" in { doc.select(".govuk-back-link").attr("href") mustBe cya.url }
   }

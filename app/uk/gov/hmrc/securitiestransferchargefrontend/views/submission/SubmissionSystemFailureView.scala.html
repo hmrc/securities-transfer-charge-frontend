@@ -32,12 +32,12 @@
 
     <p class="govuk-body">@messages("submissionProcessingError.systemFailure.draft")</p>
 
-    @govukButton(
-        ButtonViewModel(messages("submissionProcessingError.continueSubmission"))
-            .asLink(checkYourAnswers.url)
-    )
+    <div class="govuk-button-group">
+        @govukButton(
+            ButtonViewModel(messages("submissionProcessingError.continueSubmission"))
+                .asLink(checkYourAnswers.url)
+        )
 
-    <p class="govuk-body">
         <a class="govuk-link" href="@dashboardRoutes.DashboardController.onPageLoad().url">@messages("checkYourAnswers.returnToDashboard")</a>
-    </p>
+    </div>
 }
