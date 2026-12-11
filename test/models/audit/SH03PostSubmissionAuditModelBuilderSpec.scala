@@ -24,12 +24,10 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{CredentialId, GroupIdentifier, SubmissionId, SubscriptionId, TransferType, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.SH03
 import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers
-import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.SH03PostSubmissionAuditModelBuilder
+import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.{SH03PostSubmissionAuditModelBuilder, SH03TransferCharge}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.nrs.IdentityData
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.HowToNotifyAboutShareBuyback
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission._
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.HowToNotifyAboutShareBuybackPage
-import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
 
 import java.time.LocalDate
 
@@ -136,13 +134,9 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
     agentDetails = testAgentDetails
   )
 
-  val testEtmpResponse = SubmissionCreateResponseSuccess(
-    submissionId = testSubmissionId,
-    utrn = "UTRN123",
-    chargeReferences = Seq("CHG123"),
-    taxDue = BigDecimal(1000.50),
-    paymentDueBy = LocalDate.of(2024, 12, 31),
-    agentReference = None
+  val testCharges = Seq(
+    StcChargeSuccess(1, "UTRN123", "Stamp Taxes on Transfers", "CHG123", "STT", BigDecimal(1000.50), "2024-12-31"),
+    StcChargeSuccess(2, "UTRN124", "Stamp Taxes on Transfers", "CHG124", "STT", BigDecimal(200), "2024-12-31")
   )
 
   val testAuthorisedRequest = StcAuthorisedRequest(
@@ -158,18 +152,9 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
 
   val testUserAnswers: UserAnswers = UserAnswers.empty(testUserId)(testGroupId)(testSubmissionId)(SH03)
 
-  val testUserAnswersWithOneAtATime: UserAnswers = testUserAnswers.set(HowToNotifyAboutShareBuybackPage, HowToNotifyAboutShareBuyback.OneAtATime).success.value
-  
-  val testUserAnswersWithMoreThanOneAtATime: UserAnswers = testUserAnswers.set(HowToNotifyAboutShareBuybackPage, HowToNotifyAboutShareBuyback.MoreThanOneAtATime).success.value
-
   val testDataRequest = StcDataRequest(
     request = testAuthorisedRequest,
-    userAnswers = testUserAnswersWithOneAtATime
-  )
-  
-  val testDataRequestBulk = StcDataRequest(
-    request = testAuthorisedRequest,
-    userAnswers = testUserAnswersWithMoreThanOneAtATime
+    userAnswers = testUserAnswers
   )
 
   "SH03PostSubmissionAuditModelBuilder" - {
@@ -179,13 +164,13 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
         declaration = testDeclaration,
         agentDetails = testAgentDetails,
         sh03Requests = Seq(testSH03Request),
-        etmpResponses = Seq(testEtmpResponse),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.declarantName mustBe "Jane Smith"
@@ -193,10 +178,14 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
       result.auditDetail.submissionId mustBe testSubmissionId.value
       result.auditDetail.affinityGroup mustBe "Organisation"
       result.auditDetail.transferMethod mustBe "oneAtATime"
+      result.auditDetail.versionNumber mustBe 0
       result.auditDetail.totalBatches mustBe 1
       result.auditDetail.totalTransfers mustBe 1
       result.auditDetail.currentBatch mustBe 1
       result.auditDetail.transfers.length mustBe 1
+      result.auditDetail.transfers.head.transferCharges mustBe Seq(
+        SH03TransferCharge(1, "UTRN123", BigDecimal(1000.50), "Stamp Taxes on Transfers", "CHG123", "2024-12-31")
+      )
     }
 
     "must build audit model for multiple transfers" in {
@@ -204,13 +193,13 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
         declaration = testDeclaration,
         agentDetails = testAgentDetails,
         sh03Requests = Seq(testSH03Request, testSH03Request.copy(recordId = 2)),
-        etmpResponses = Seq(testEtmpResponse, testEtmpResponse.copy(utrn = "UTRN124")),
-        request = testDataRequestBulk,
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.MoreThanOneAtATime,
+        request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 2,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.transferMethod mustBe "moreThanOneAtATime"
@@ -218,6 +207,9 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
       result.auditDetail.transfers.length mustBe 2
       result.auditDetail.transfers.head.transferNumber mustBe 1
       result.auditDetail.transfers(1).transferNumber mustBe 2
+      result.auditDetail.transfers(1).transferCharges mustBe Seq(
+        SH03TransferCharge(2, "UTRN124", BigDecimal(200), "Stamp Taxes on Transfers", "CHG124", "2024-12-31")
+      )
     }
 
     "must build audit model without agent details" in {
@@ -225,13 +217,13 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
         declaration = testDeclaration,
         agentDetails = None,
         sh03Requests = Seq(testSH03Request),
-        etmpResponses = Seq(testEtmpResponse),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.reference mustBe ""
@@ -247,13 +239,13 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
         declaration = testDeclaration,
         agentDetails = None,
         sh03Requests = Seq(testSH03Request),
-        etmpResponses = Seq(testEtmpResponse),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.OneAtATime,
         request = individualRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.affinityGroup mustBe "Individual"
@@ -269,13 +261,13 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
         declaration = testDeclaration,
         agentDetails = testAgentDetails,
         sh03Requests = Seq(testSH03Request),
-        etmpResponses = Seq(testEtmpResponse),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.OneAtATime,
         request = agentRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.affinityGroup mustBe "Agent"
@@ -287,13 +279,13 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
         declaration = testDeclaration,
         agentDetails = None,
         sh03Requests = Seq(testSH03Request),
-        etmpResponses = Seq(testEtmpResponse),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.transfers.head.mainBuyerDetails.taxRate mustBe 1
@@ -307,13 +299,13 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
         declaration = testDeclaration,
         agentDetails = None,
         sh03Requests = Seq(requestWithHigherRate),
-        etmpResponses = Seq(testEtmpResponse),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.transfers.head.mainBuyerDetails.taxRate mustBe 2
@@ -324,13 +316,13 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
         declaration = testDeclaration,
         agentDetails = None,
         sh03Requests = Seq(testSH03Request, testSH03Request.copy(recordId = 2)),
-        etmpResponses = Seq(testEtmpResponse, testEtmpResponse.copy(utrn = "UTRN124")),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.MoreThanOneAtATime,
         request = testDataRequest,
         totalBatches = 3,
         totalTransfers = 250,
         currentBatch = 2,
-        batchStartIndex = 100,
-        versionNumber = 1
+        batchStartIndex = 100
       )
 
       result.auditDetail.totalBatches mustBe 3
@@ -345,13 +337,13 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
         declaration = testDeclaration,
         agentDetails = None,
         sh03Requests = Seq(testSH03Request),
-        etmpResponses = Seq(testEtmpResponse),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditType mustBe "PurchaseOfOwnSharesSubmission"
