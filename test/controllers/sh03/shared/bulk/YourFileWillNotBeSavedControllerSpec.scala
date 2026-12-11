@@ -23,7 +23,6 @@ import org.mockito.Mockito.{never, verify, when}
 import org.scalatestplus.mockito.MockitoSugar
 import play.api.Application
 import play.api.inject.bind
-import play.api.mvc.Call
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.AffinityGroup
@@ -33,8 +32,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.JourneyRe
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk.routes as sh03AgentBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.bulk.routes as sh03OrgBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, Mode, NormalMode, UserAnswers}
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.{FromCheckYourAnswers, FromRole}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{ParsedStcRowsRepository, SessionRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.DraftDeletion.InDays
@@ -47,8 +45,7 @@ import scala.concurrent.Future
 
 class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
 
-  private def pageRoute(from: String = FromCheckYourAnswers, mode: Mode = NormalMode): String =
-    routes.YourFileWillNotBeSavedController.onPageLoad(from, mode).url
+  private lazy val pageRoute: String = routes.YourFileWillNotBeSavedController.onPageLoad().url
   private lazy val submitRoute: String = routes.YourFileWillNotBeSavedController.onSubmit().url
 
   private val fileReference = "file-ref"
@@ -81,73 +78,33 @@ class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
 
     "onPageLoad" - {
 
-      "must return OK with continue going to the organisation bulk check your answers page" in {
-        val application = app(Some(userAnswers), AffinityGroup.Organisation)
-
-        running(application) {
-          val result = route(application, FakeRequest(GET, pageRoute())).value
-          val view   = application.injector.instanceOf[YourFileWillNotBeSavedView]
-          val model  = YourFileWillNotBeSavedViewModel(InDays(25), sh03OrgBulkRoutes.CheckYourAnswersController.onPageLoad(fileReference))
-
-          status(result) mustEqual OK
-          contentAsString(result) mustEqual view(model)(FakeRequest(GET, pageRoute()), messages(application)).toString
-        }
-      }
-
-      "must return OK with continue going to the agent bulk check your answers page" in {
-        val application = app(Some(userAnswers), AffinityGroup.Agent)
-
-        running(application) {
-          val result = route(application, FakeRequest(GET, pageRoute())).value
-          val view   = application.injector.instanceOf[YourFileWillNotBeSavedView]
-          val model  = YourFileWillNotBeSavedViewModel(InDays(25), sh03AgentBulkRoutes.CheckYourAnswersController.onPageLoad())
-
-          status(result) mustEqual OK
-          contentAsString(result) mustEqual view(model)(FakeRequest(GET, pageRoute()), messages(application)).toString
-        }
-      }
-
-      val cameFromPages: Seq[(String, AffinityGroup, String, Mode, Call)] = Seq(
-        ("organisation role page", AffinityGroup.Organisation, FromRole, NormalMode, sh03OrgBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode)),
-        ("organisation role page in check mode", AffinityGroup.Organisation, FromRole, CheckMode, sh03OrgBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(CheckMode)),
-        ("organisation check your answers page", AffinityGroup.Organisation, FromCheckYourAnswers, NormalMode, sh03OrgBulkRoutes.CheckYourAnswersController.onPageLoad(fileReference)),
-        ("agent role page", AffinityGroup.Agent, FromRole, NormalMode, sh03AgentBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode)),
-        ("agent role page in check mode", AffinityGroup.Agent, FromRole, CheckMode, sh03AgentBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(CheckMode)),
-        ("agent check your answers page", AffinityGroup.Agent, FromCheckYourAnswers, NormalMode, sh03AgentBulkRoutes.CheckYourAnswersController.onPageLoad())
-      )
-
-      cameFromPages.foreach { case (name, affinityGroup, from, mode, cameFrom) =>
-        s"must send the back link and Continue my submission to the $name the user came from" in {
+      Seq(
+        (AffinityGroup.Organisation, () => sh03OrgBulkRoutes.CheckYourAnswersController.onPageLoad(fileReference)),
+        (AffinityGroup.Agent, () => sh03AgentBulkRoutes.CheckYourAnswersController.onPageLoad())
+      ).foreach { case (affinityGroup, checkYourAnswers) =>
+        s"must send Continue my submission to check your answers for $affinityGroup" in {
           val application = app(Some(userAnswers), affinityGroup)
 
           running(application) {
-            val request = FakeRequest(GET, pageRoute(from, mode))
+            val request = FakeRequest(GET, pageRoute)
             val result  = route(application, request).value
             val view    = application.injector.instanceOf[YourFileWillNotBeSavedView]
 
             status(result) mustEqual OK
             contentAsString(result) mustEqual
-              view(YourFileWillNotBeSavedViewModel(InDays(25), cameFrom))(request, messages(application)).toString
+              view(YourFileWillNotBeSavedViewModel(InDays(25), checkYourAnswers()))(request, messages(application)).toString
           }
         }
       }
 
-      "must redirect to Journey Recovery when the from parameter is not recognised" in {
-        val application = app(Some(userAnswers), AffinityGroup.Organisation)
+      "must redirect to Journey Recovery for an organisation with no file reference" in {
+        val application = app(Some(userAnswers.clearFileUploadReference()), AffinityGroup.Organisation)
 
         running(application) {
-          val result = route(application, FakeRequest(GET, pageRoute("somewhere-else"))).value
+          val result = route(application, FakeRequest(GET, pageRoute)).value
 
           status(result) mustEqual SEE_OTHER
           redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
-        }
-      }
-
-      "must return BAD_REQUEST when the from parameter is missing" in {
-        val application = app(Some(userAnswers), AffinityGroup.Organisation)
-
-        running(application) {
-          status(route(application, FakeRequest(GET, "/securities-transfer-charge/bulk-save")).value) mustEqual BAD_REQUEST
         }
       }
 
@@ -158,7 +115,7 @@ class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
         val application = app(Some(userAnswers), AffinityGroup.Organisation, parsedStcRowsRepository, answerPersistenceService, sessionRepository)
 
         running(application) {
-          status(route(application, FakeRequest(GET, pageRoute())).value) mustEqual OK
+          status(route(application, FakeRequest(GET, pageRoute)).value) mustEqual OK
 
           verify(parsedStcRowsRepository, never()).delete(any())
           verify(answerPersistenceService, never()).save(any())(any())
@@ -170,7 +127,7 @@ class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
         val application = app(Some(userAnswers), AffinityGroup.Individual)
 
         running(application) {
-          val result = route(application, FakeRequest(GET, pageRoute())).value
+          val result = route(application, FakeRequest(GET, pageRoute)).value
 
           status(result) mustEqual SEE_OTHER
           redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url
@@ -181,7 +138,7 @@ class YourFileWillNotBeSavedControllerSpec extends SpecBase with MockitoSugar {
         val application = app(None, AffinityGroup.Organisation)
 
         running(application) {
-          val result = route(application, FakeRequest(GET, pageRoute())).value
+          val result = route(application, FakeRequest(GET, pageRoute)).value
 
           status(result) mustEqual SEE_OTHER
           redirectLocation(result).value mustEqual JourneyRecoveryController.onPageLoad().url

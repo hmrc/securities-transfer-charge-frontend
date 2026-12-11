@@ -22,13 +22,15 @@ import play.api.mvc.{Action, AnyContent, Call, MessagesControllerComponents}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.clients.SubmissionIdClient
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.isReturn
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.shared.AgentReferenceFormProvider
 import uk.gov.hmrc.securitiestransferchargefrontend.models.shared.AgentReference
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, Mode, UserAnswers}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, JourneyType, Mode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkAgentReferencePage
+import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.agents.bulk.AgentReferenceView
 
 import javax.inject.{Inject, Named}
@@ -42,7 +44,8 @@ class AgentReferenceController @Inject()(
                                           formProvider: AgentReferenceFormProvider,
                                           idClient: SubmissionIdClient,
                                           val controllerComponents: MessagesControllerComponents,
-                                          view: AgentReferenceView
+                                          view: AgentReferenceView,
+                                          answerPersistenceService: AnswerPersistenceService
                                         )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
   lazy val backLinkCall: Mode => Option[UserAnswers] => Call =
     mode => userAnswers => navigator.previousPage(BulkAgentReferencePage, mode, userAnswers)
@@ -77,7 +80,12 @@ class AgentReferenceController @Inject()(
               idClient.nextSubmissionId().map(submissionId => UserAnswers.empty(userId)(group)(submissionId)(JourneyType.SH03))
             } (Future.successful)
             updatedAnswers <- Future.fromTry(answers.set(BulkAgentReferencePage, value))
-            nextPage       <- navigator.nextPage(BulkAgentReferencePage, mode, updatedAnswers, isReturn(request))
+            nextPage       <-
+              // In check mode the file has already been uploaded and is not kept on Save and return,
+              // so warn the user first and let them come back here
+              if isReturn(request) && mode == CheckMode then
+                answerPersistenceService.save(updatedAnswers).map(_ => sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad())
+              else navigator.nextPage(BulkAgentReferencePage, mode, updatedAnswers, isReturn(request))
           } yield Redirect(nextPage)
       )
   }
