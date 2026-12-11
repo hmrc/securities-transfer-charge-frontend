@@ -17,6 +17,7 @@
 package uk.gov.hmrc.securitiestransferchargefrontend.services
 
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{FailedSubmission, ProcessingStatus, RowToFailureMap, Status}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.Status.*
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.ProcessingStatusRepository
@@ -28,9 +29,10 @@ trait BulkStatusService {
   def getStatus(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[Status]]
   def markAsProcessing(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Unit]
   def markAsSuccessful(submissionId: SubmissionId): Future[Unit]
-  def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, totalTransfers: Int): Future[Unit]
-  def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, totalTransfers: Int): Future[Unit]
-  def getPartiallyFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]]
+  def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit]
+  def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit]
+  def getFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]]
+  def getFailedSubmission(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[FailedSubmission]]
 }
 
 final class BulkStatusServiceImpl @Inject() 
@@ -45,17 +47,38 @@ final class BulkStatusServiceImpl @Inject()
   override def markAsSuccessful(submissionId: SubmissionId): Future[Unit] =
     processingStatusRepository.delete(submissionId)
 
-  override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, totalTransfers: Int): Future[Unit] =
-    processingStatusRepository.update(groupId, submissionId, Failed, Some(totalTransfers))
+  override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit] =
+    processingStatusRepository.update(groupId, submissionId, Failed, fileName, Some(numberOfRows), Some(journeyType))
 
-  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, totalTransfers: Int): Future[Unit] =
-    processingStatusRepository.update(groupId, submissionId, PartiallyFailed(failures), Some(totalTransfers))
+  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit] =
+    processingStatusRepository.update(groupId, submissionId, PartiallyFailed(failures), fileName, Some(numberOfRows), Some(journeyType))
 
-  // Records stored before the total was kept have no total, so they cannot be shown.
-  override def getPartiallyFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]] =
-    processingStatusRepository.findByGroup(groupId).map(_.collect {
-      case ProcessingStatus(_, submissionId, PartiallyFailed(rowFailures), Some(totalTransfers), _) =>
-        FailedSubmission(submissionId, rowFailures.size, totalTransfers)
-    })
+  override def getFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]] =
+    processingStatusRepository.findFailedByGroup(groupId).map(_.sortBy(_.uploadedAt).flatMap(toFailedSubmission))
+
+  override def getFailedSubmission(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[FailedSubmission]] =
+    processingStatusRepository.findFailed(groupId, submissionId).map(_.flatMap(toFailedSubmission))
+
+  // Records stored without the number of rows or journey type cannot be shown, so they are left out.
+  private def toFailedSubmission(status: ProcessingStatus): Option[FailedSubmission] =
+    for {
+      rows        <- status.numberOfRows
+      journeyType <- status.journeyType
+      failed      <- failedTransfers(status.status, rows)
+    } yield FailedSubmission(
+      status.submissionId,
+      journeyType,
+      failedTransfers = failed,
+      totalTransfers = rows,
+      fileName = status.fileName,
+      isPartialFailure = status.status != Failed
+    )
+
+  private def failedTransfers(status: Status, rows: Int): Option[Int] =
+    status match {
+      case Failed                      => Some(rows)
+      case PartiallyFailed(rowFailures) => Some(rowFailures.size)
+      case Processing                  => None
+    }
 }
 

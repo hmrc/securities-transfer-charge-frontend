@@ -22,6 +22,7 @@ import uk.gov.hmrc.mongo.MongoComponent
 import uk.gov.hmrc.mongo.play.json.PlayMongoRepository
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{ProcessingStatus, Status}
 
 import java.util.concurrent.TimeUnit
@@ -30,10 +31,17 @@ import scala.concurrent.{ExecutionContext, Future}
 
 trait ProcessingStatusRepository:
   def insert(groupId: GroupIdentifier, submissionId: SubmissionId, status: Status): Future[Unit]
-  def update(groupId: GroupIdentifier, submissionId: SubmissionId, status: Status, totalTransfers: Option[Int] = None): Future[Unit]
+  def update(groupId: GroupIdentifier,
+             submissionId: SubmissionId,
+             status: Status,
+             fileName: Option[String] = None,
+             numberOfRows: Option[Int] = None,
+             journeyType: Option[JourneyType] = None): Future[Unit]
   def delete(submissionId: SubmissionId): Future[Unit]
   def findBySubmissionId(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[Status]]
-  def findByGroup(group: GroupIdentifier): Future[Seq[ProcessingStatus]]
+  def findByGroup(group: GroupIdentifier): Future[Map[SubmissionId, Status]]
+  def findFailedByGroup(group: GroupIdentifier): Future[Seq[ProcessingStatus]]
+  def findFailed(group: GroupIdentifier, submissionId: SubmissionId): Future[Option[ProcessingStatus]]
 
 
 @Singleton
@@ -52,10 +60,6 @@ class ProcessingStatusRepositoryImpl @Inject()(mongoComponent: MongoComponent, a
       IndexModel(
         Indexes.ascending("submissionId"),
         IndexOptions().name("processing_status_submissionId_idx")
-      ),
-      IndexModel(
-        Indexes.ascending("groupId"),
-        IndexOptions().name("processing_status_groupId_idx")
       )
     )
   )
@@ -73,9 +77,17 @@ class ProcessingStatusRepositoryImpl @Inject()(mongoComponent: MongoComponent, a
       .map(_ => ())
   }
 
-  override def update(groupId: GroupIdentifier, submissionId: SubmissionId, status: Status, totalTransfers: Option[Int] = None): Future[Unit] =
+  override def update(groupId: GroupIdentifier,
+                      submissionId: SubmissionId,
+                      status: Status,
+                      fileName: Option[String] = None,
+                      numberOfRows: Option[Int] = None,
+                      journeyType: Option[JourneyType] = None): Future[Unit] =
     collection
-      .replaceOne(bySubmissionId(submissionId), ProcessingStatus(groupId, submissionId, status, totalTransfers))
+      .replaceOne(
+        bySubmissionId(submissionId),
+        ProcessingStatus(groupId, submissionId, status, fileName = fileName, numberOfRows = numberOfRows, journeyType = journeyType)
+      )
       .toFuture()
       .map(_ => ())
 
@@ -91,11 +103,23 @@ class ProcessingStatusRepositoryImpl @Inject()(mongoComponent: MongoComponent, a
       .map(_.status)
       .headOption()
 
-  override def findByGroup(group: GroupIdentifier): Future[Seq[ProcessingStatus]] =
+  override def findByGroup(group: GroupIdentifier): Future[Map[SubmissionId, Status]] =
     collection
       .find(byGroupId(group))
-      .sort(Sorts.descending("uploadedAt"))
+      .map(s => s.submissionId -> s.status)
       .toFuture()
+      .map(_.toMap)
+
+  // Both total and partial failures: Failed is stored as the string "Failed", PartiallyFailed as {"PartiallyFailed": {...}}
+  override def findFailedByGroup(group: GroupIdentifier): Future[Seq[ProcessingStatus]] =
+    collection
+      .find(Filters.and(byGroupId(group), Filters.or(Filters.equal("status", "Failed"), Filters.exists("status.PartiallyFailed"))))
+      .toFuture()
+
+  override def findFailed(group: GroupIdentifier, submissionId: SubmissionId): Future[Option[ProcessingStatus]] =
+    collection
+      .find(Filters.and(bySubmissionIdAndGroupId(submissionId, group), Filters.equal("status", "Failed")))
+      .headOption()
 
   def dropCollection(): Future[Unit] =
     collection

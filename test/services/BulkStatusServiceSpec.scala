@@ -23,11 +23,13 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.must.Matchers
 import org.scalatestplus.mockito.MockitoSugar
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{FailedSubmission, ProcessingStatus}
-import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.Status.*
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.Status.{Failed, PartiallyFailed}
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.ProcessingStatusRepository
 import uk.gov.hmrc.securitiestransferchargefrontend.services.BulkStatusServiceImpl
 
+import java.time.Instant
 import scala.concurrent.ExecutionContext.Implicits.global
 import scala.concurrent.Future
 
@@ -35,67 +37,117 @@ class BulkStatusServiceSpec extends AnyFreeSpec with Matchers with MockitoSugar 
 
   private val group = GroupIdentifier("group-1")
 
-  trait Setup {
-    val mockRepository: ProcessingStatusRepository = mock[ProcessingStatusRepository]
-    val service = new BulkStatusServiceImpl(mockRepository)
-  }
+  private def failed(id: String, rows: Option[Int], uploadedAt: Instant, journeyType: Option[JourneyType] = Some(JourneyType.STF)) =
+    ProcessingStatus(group, SubmissionId(id), Failed, uploadedAt, Some(s"$id.xlsx"), rows, journeyType)
 
-  "markAsPartiallyFailed" - {
-    "must store the failed rows and the total number of transfers" in new Setup {
-      val failures = Map(3 -> "001: invalid row")
-      when(mockRepository.update(any(), any(), any(), any())).thenReturn(Future.unit)
+  "getFailedSubmissions" - {
 
-      service.markAsPartiallyFailed(group, SubmissionId("STT-000000001"), failures, 10).futureValue
-
-      verify(mockRepository).update(eqTo(group), eqTo(SubmissionId("STT-000000001")), eqTo(PartiallyFailed(failures)), eqTo(Some(10)))
-    }
-  }
-
-  "markAsFailed" - {
-    "must store the total number of transfers" in new Setup {
-      when(mockRepository.update(any(), any(), any(), any())).thenReturn(Future.unit)
-
-      service.markAsFailed(group, SubmissionId("STT-000000001"), 4).futureValue
-
-      verify(mockRepository).update(eqTo(group), eqTo(SubmissionId("STT-000000001")), eqTo(Failed), eqTo(Some(4)))
-    }
-  }
-
-  "getPartiallyFailedSubmissions" - {
-
-    "must return each partially failed submission with the number of failed transfers out of the total" in new Setup {
-      when(mockRepository.findByGroup(group)).thenReturn(Future.successful(Seq(
-        ProcessingStatus(group, SubmissionId("STT-000000001"), PartiallyFailed(Map(3 -> "a", 4 -> "b")), Some(10)),
-        ProcessingStatus(group, SubmissionId("STT-000000002"), PartiallyFailed(Map(5 -> "c")), Some(2))
+    "must list each failed submission, oldest first, with every transfer counted as failed" in {
+      val repository = mock[ProcessingStatusRepository]
+      when(repository.findFailedByGroup(group)).thenReturn(Future.successful(Seq(
+        failed("STT-2", Some(3), Instant.parse("2026-12-02T10:00:00Z"), Some(JourneyType.SH03)),
+        failed("STT-1", Some(10), Instant.parse("2026-12-01T10:00:00Z"))
       )))
 
-      service.getPartiallyFailedSubmissions(group).futureValue mustBe Seq(
-        FailedSubmission(SubmissionId("STT-000000001"), 2, 10),
-        FailedSubmission(SubmissionId("STT-000000002"), 1, 2)
+      new BulkStatusServiceImpl(repository).getFailedSubmissions(group).futureValue mustBe Seq(
+        FailedSubmission(SubmissionId("STT-1"), JourneyType.STF, failedTransfers = 10, totalTransfers = 10, fileName = Some("STT-1.xlsx")),
+        FailedSubmission(SubmissionId("STT-2"), JourneyType.SH03, failedTransfers = 3, totalTransfers = 3, fileName = Some("STT-2.xlsx"))
       )
     }
 
-    "must leave out submissions that are processing or totally failed" in new Setup {
-      when(mockRepository.findByGroup(group)).thenReturn(Future.successful(Seq(
-        ProcessingStatus(group, SubmissionId("STT-000000001"), Processing),
-        ProcessingStatus(group, SubmissionId("STT-000000002"), Failed, Some(3))
+    "must leave out failed submissions saved without a number of rows" in {
+      val repository = mock[ProcessingStatusRepository]
+      when(repository.findFailedByGroup(group)).thenReturn(Future.successful(Seq(
+        failed("STT-1", None, Instant.parse("2026-12-01T10:00:00Z"))
       )))
 
-      service.getPartiallyFailedSubmissions(group).futureValue mustBe empty
+      new BulkStatusServiceImpl(repository).getFailedSubmissions(group).futureValue mustBe Seq.empty
     }
 
-    "must leave out partially failed submissions stored without a total" in new Setup {
-      when(mockRepository.findByGroup(group)).thenReturn(Future.successful(Seq(
-        ProcessingStatus(group, SubmissionId("STT-000000001"), PartiallyFailed(Map(3 -> "a")))
+    "must include the file name" in {
+      val repository = mock[ProcessingStatusRepository]
+      when(repository.findFailedByGroup(group)).thenReturn(Future.successful(Seq(
+        failed("STT-1", Some(4), Instant.parse("2026-12-01T10:00:00Z"))
       )))
 
-      service.getPartiallyFailedSubmissions(group).futureValue mustBe empty
+      new BulkStatusServiceImpl(repository).getFailedSubmissions(group).futureValue.map(_.fileName) mustBe Seq(Some("STT-1.xlsx"))
     }
 
-    "must return nothing when the group has no stored submissions" in new Setup {
-      when(mockRepository.findByGroup(group)).thenReturn(Future.successful(Seq.empty))
+    "must leave out failed submissions saved without a journey type" in {
+      val repository = mock[ProcessingStatusRepository]
+      when(repository.findFailedByGroup(group)).thenReturn(Future.successful(Seq(
+        failed("STT-1", Some(4), Instant.parse("2026-12-01T10:00:00Z"), journeyType = None)
+      )))
 
-      service.getPartiallyFailedSubmissions(group).futureValue mustBe empty
+      new BulkStatusServiceImpl(repository).getFailedSubmissions(group).futureValue mustBe Seq.empty
+    }
+
+    "must count only the rejected rows as failed for a partial failure" in {
+      val repository = mock[ProcessingStatusRepository]
+      when(repository.findFailedByGroup(group)).thenReturn(Future.successful(Seq(
+        ProcessingStatus(group, SubmissionId("STT-1"), PartiallyFailed(Map(3 -> "a", 5 -> "b")), Instant.parse("2026-12-01T10:00:00Z"),
+          Some("STT-1.xlsx"), Some(30), Some(JourneyType.STF))
+      )))
+
+      new BulkStatusServiceImpl(repository).getFailedSubmissions(group).futureValue mustBe Seq(
+        FailedSubmission(SubmissionId("STT-1"), JourneyType.STF, failedTransfers = 2, totalTransfers = 30,
+          fileName = Some("STT-1.xlsx"), isPartialFailure = true)
+      )
+    }
+
+    "must list partial and total failures together, oldest first" in {
+      val repository = mock[ProcessingStatusRepository]
+      when(repository.findFailedByGroup(group)).thenReturn(Future.successful(Seq(
+        ProcessingStatus(group, SubmissionId("STT-2"), PartiallyFailed(Map(3 -> "a")), Instant.parse("2026-12-02T10:00:00Z"),
+          None, Some(2), Some(JourneyType.STF)),
+        failed("STT-1", Some(4), Instant.parse("2026-12-01T10:00:00Z"))
+      )))
+
+      new BulkStatusServiceImpl(repository).getFailedSubmissions(group).futureValue.map(f => (f.submissionId.value, f.isPartialFailure)) mustBe
+        Seq("STT-1" -> false, "STT-2" -> true)
+    }
+
+    "must leave out partial failures saved without a number of rows" in {
+      val repository = mock[ProcessingStatusRepository]
+      when(repository.findFailedByGroup(group)).thenReturn(Future.successful(Seq(
+        ProcessingStatus(group, SubmissionId("STT-1"), PartiallyFailed(Map(3 -> "a")), Instant.parse("2026-12-01T10:00:00Z"))
+      )))
+
+      new BulkStatusServiceImpl(repository).getFailedSubmissions(group).futureValue mustBe Seq.empty
+    }
+  }
+
+  "markAsPartiallyFailed" - {
+    "must store the failed rows, file name, number of rows and journey type" in {
+      val repository = mock[ProcessingStatusRepository]
+      val failures = Map(3 -> "001: invalid row")
+      when(repository.update(any(), any(), any(), any(), any(), any())).thenReturn(Future.unit)
+
+      new BulkStatusServiceImpl(repository)
+        .markAsPartiallyFailed(group, SubmissionId("STT-1"), failures, JourneyType.SH03, Some("file.xlsx"), 10).futureValue
+
+      verify(repository).update(eqTo(group), eqTo(SubmissionId("STT-1")), eqTo(PartiallyFailed(failures)),
+        eqTo(Some("file.xlsx")), eqTo(Some(10)), eqTo(Some(JourneyType.SH03)))
+    }
+  }
+
+  "getFailedSubmission" - {
+
+    "must return the failed submission for the group" in {
+      val repository = mock[ProcessingStatusRepository]
+      when(repository.findFailed(group, SubmissionId("STT-1"))).thenReturn(Future.successful(Some(
+        failed("STT-1", Some(4), Instant.parse("2026-12-01T10:00:00Z"), Some(JourneyType.SH03))
+      )))
+
+      new BulkStatusServiceImpl(repository).getFailedSubmission(group, SubmissionId("STT-1")).futureValue mustBe
+        Some(FailedSubmission(SubmissionId("STT-1"), JourneyType.SH03, failedTransfers = 4, totalTransfers = 4, fileName = Some("STT-1.xlsx")))
+    }
+
+    "must return None when the group has no failure for the submission" in {
+      val repository = mock[ProcessingStatusRepository]
+      when(repository.findFailed(group, SubmissionId("STT-1"))).thenReturn(Future.successful(None))
+
+      new BulkStatusServiceImpl(repository).getFailedSubmission(group, SubmissionId("STT-1")).futureValue mustBe None
     }
   }
 }

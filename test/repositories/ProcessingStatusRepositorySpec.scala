@@ -25,11 +25,11 @@ import org.scalatestplus.mockito.MockitoSugar
 import uk.gov.hmrc.mongo.test.DefaultPlayMongoRepositorySupport
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.ProcessingStatus
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.Status.*
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.ProcessingStatusRepositoryImpl
 
-import java.time.Instant
 import scala.concurrent.ExecutionContext.Implicits.global
 
 class ProcessingStatusRepositorySpec
@@ -87,29 +87,47 @@ class ProcessingStatusRepositorySpec
       repository.findBySubmissionId(group, submissionA).futureValue mustBe Some(PartiallyFailed(failures))
     }
 
-    "must store the total number of transfers when given" in {
+    "must store Failed with the file name and number of rows" in {
       repository.insert(group, submissionA, Processing).futureValue
-      repository.update(group, submissionA, Failed, Some(12)).futureValue
+      repository.update(group, submissionA, Failed, Some("bulk-upload.xlsx"), Some(25), Some(JourneyType.SH03)).futureValue
 
-      repository.findByGroup(group).futureValue.map(_.totalTransfers) mustBe Seq(Some(12))
+      val stored = repository.collection.find().headOption().futureValue.value
+      stored.status mustBe Failed
+      stored.fileName mustBe Some("bulk-upload.xlsx")
+      stored.numberOfRows mustBe Some(25)
+      stored.journeyType mustBe Some(JourneyType.SH03)
     }
   }
 
-  "findByGroup" - {
+  "findFailedByGroup" - {
+    "must return the Failed and PartiallyFailed submissions for the group" in {
+      repository.insert(group, submissionA, Processing).futureValue
+      repository.update(group, submissionA, Failed, Some("a.xlsx"), Some(4)).futureValue
+      repository.insert(group, submissionB, Processing).futureValue
+      repository.update(group, submissionB, PartiallyFailed(Map(1 -> "bad row")), None, Some(3)).futureValue
+      repository.insert(otherGroup, SubmissionId("submission-C"), Processing).futureValue
+      repository.update(otherGroup, SubmissionId("submission-C"), Failed, None, Some(2)).futureValue
 
-    "must return every record for the group, newest first" in {
-      val older = ProcessingStatus(group, submissionA, Processing, uploadedAt = Instant.parse("2026-12-01T10:00:00Z"))
-      val newer = ProcessingStatus(group, submissionB, PartiallyFailed(Map(3 -> "error")), Some(5), Instant.parse("2026-12-02T10:00:00Z"))
-      insert(older).futureValue
-      insert(newer).futureValue
-
-      repository.findByGroup(group).futureValue mustBe Seq(newer, older)
+      val failed = repository.findFailedByGroup(group).futureValue
+      failed.map(f => f.submissionId -> f.numberOfRows).toSet mustBe Set(submissionA -> Some(4), submissionB -> Some(3))
     }
 
-    "must not return records for other groups" in {
-      repository.insert(otherGroup, submissionA, Processing).futureValue
+    "must not return submissions that are still processing" in {
+      repository.insert(group, submissionA, Processing).futureValue
 
-      repository.findByGroup(group).futureValue mustBe empty
+      repository.findFailedByGroup(group).futureValue mustBe empty
+    }
+  }
+
+  "findFailed" - {
+    "must return the Failed status for the submission in the group only" in {
+      repository.insert(group, submissionA, Processing).futureValue
+      repository.update(group, submissionA, Failed, Some("a.xlsx"), Some(4), Some(JourneyType.STF)).futureValue
+      repository.insert(group, submissionB, Processing).futureValue
+
+      repository.findFailed(group, submissionA).futureValue.map(_.fileName) mustBe Some(Some("a.xlsx"))
+      repository.findFailed(otherGroup, submissionA).futureValue mustBe None
+      repository.findFailed(group, submissionB).futureValue mustBe None
     }
   }
 }

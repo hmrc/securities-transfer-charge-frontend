@@ -17,23 +17,24 @@
 package base.stubs
 
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{FailedSubmission, RowToFailureMap, Status}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.BulkStatusService
 
 import scala.concurrent.Future
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.Status.*
 
-class StubBulkStatusService(partiallyFailed: Seq[FailedSubmission] = Seq.empty) extends BulkStatusService {
+class StubBulkStatusService extends BulkStatusService {
 
   private val unitF = Future.successful(())
 
   override def getStatus(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[Status]] =
     Future.successful(Option(Processing))
 
-  override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, totalTransfers: Int): Future[Unit] =
+  override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit] =
     unitF
 
-  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, totalTransfers: Int): Future[Unit] =
+  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit] =
     unitF
 
   override def markAsProcessing(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Unit] =
@@ -42,7 +43,10 @@ class StubBulkStatusService(partiallyFailed: Seq[FailedSubmission] = Seq.empty) 
   def markAsSuccessful(submissionId: SubmissionId): Future[Unit] =
     unitF
 
-  override def getPartiallyFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]] =
-    Future.successful(partiallyFailed)
+  override def getFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]] =
+    Future.successful(Seq.empty)
+
+  override def getFailedSubmission(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[FailedSubmission]] =
+    Future.successful(None)
 
 }

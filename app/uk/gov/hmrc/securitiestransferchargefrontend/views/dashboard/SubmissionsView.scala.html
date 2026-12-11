@@ -38,13 +38,20 @@
     <h3 class="govuk-notification-banner__heading">@messages("submissions.draftDeleted.banner.heading", submissionId)</h3>
 }
 
+@* A partial failure links to its submission details. The Total Failure page shows STF or SH03 content based on the submission's journey type *@
+@failedSubmissionHref(failed: FailedSubmission) = @{
+    if (failed.isPartialFailure) routes.SubmissionDetailsController.onPageLoad(failed.submissionId.value).url
+    else routes.SubmissionProcessingErrorController.onPageLoad(failed.submissionId.value).url
+}
+@failedSubmissionLink(failed: FailedSubmission) = {<a class="govuk-notification-banner__link" href="@failedSubmissionHref(failed)">@failed.submissionId.value</a>}
+
 @failedSubmissionsBanner = {
     <h3 class="govuk-notification-banner__heading">@messages(if (failedSubmissions.size == 1) "submissions.failed.banner.heading.single" else "submissions.failed.banner.heading.multiple")</h3>
-    @failedSubmissions.map { failed =>
-        <p class="govuk-body">
-            <a class="govuk-notification-banner__link" href="@routes.SubmissionDetailsController.onPageLoad(failed.submissionId.value).url">@messages("submissions.failed.banner.link", failed.submissionId.value)</a>: @messages("submissions.failed.banner.transfers", failed.failedTransfers, failed.totalTransfers)
-        </p>
-    }
+    <ul class="govuk-list">
+        @failedSubmissions.map { failed =>
+            <li>@Html(messages("submissions.failed.banner.item", failedSubmissionLink(failed).body, failed.failedTransfers, failed.totalTransfers))</li>
+        }
+    </ul>
 }
 
 @layout(pageTitle = s"${messages("submissions.title")} - ${messages("reportAndPay.title")} - ${messages("site.govuk")}", mainContentLayout = Some(TemplateOverrides.noMainContentLayout), showBackLink = false) {
@@ -56,6 +63,15 @@
         )
     )
 
+    @if(failedSubmissions.nonEmpty) {
+        @govukNotificationBanner(
+            NotificationBanner(
+                title = Text(messages("submissions.failed.banner.title")),
+                content = HtmlContent(failedSubmissionsBanner)
+            )
+        )
+    }
+
     @deletedDraftId.map { submissionId =>
         @govukNotificationBanner(
             NotificationBanner(
@@ -63,15 +79,6 @@
                 content = HtmlContent(deletedDraftBanner(submissionId)),
                 bannerType = Some("success"),
                 role = Some("alert")
-            )
-        )
-    }
-
-    @if(failedSubmissions.nonEmpty) {
-        @govukNotificationBanner(
-            NotificationBanner(
-                title = Text(messages("submissions.failed.banner.title")),
-                content = HtmlContent(failedSubmissionsBanner)
             )
         )
     }

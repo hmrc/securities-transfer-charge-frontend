@@ -18,7 +18,6 @@ package controllers.dashboard
 
 import base.Fixtures.{drafts, overdue, readyToPay}
 import base.SpecBase
-import base.stubs.StubBulkStatusService
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.when
 import org.scalatestplus.mockito.MockitoSugar
@@ -29,9 +28,11 @@ import play.api.test.Helpers.*
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.FlashKeys
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId, SubscriptionId, UserId}
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubscriptionId, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.pagination.PaginationModel
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionSummary
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.FailedSubmission
 import uk.gov.hmrc.securitiestransferchargefrontend.services.{BulkStatusService, DashboardService}
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.SubmissionsViewModel
@@ -141,52 +142,101 @@ class SubmissionsControllerSpec extends SpecBase with MockitoSugar {
         contentAsString(result) must not include "has been deleted"
       }
     }
-    "must show the important banner for submissions that partially failed" in {
+
+    "must show the failed submissions banner for the user's group" in {
 
       mockServiceCalls()
 
-      val failed = Seq(FailedSubmission(SubmissionId("STT-123456789"), 15, 30))
+      val mockBulkStatusService = mock[BulkStatusService]
+      when(mockBulkStatusService.getFailedSubmissions(any[GroupIdentifier]))
+        .thenReturn(Future.successful(Seq(FailedSubmission(SubmissionId("STT-100000001"), JourneyType.STF, failedTransfers = 5, totalTransfers = 5))))
 
       val application =
         applicationBuilder(userAnswers = Some(emptyUserAnswers))
           .overrides(
             inject.bind[DashboardService].toInstance(mockDashboardService),
-            inject.bind[BulkStatusService].toInstance(new StubBulkStatusService(failed))
+            inject.bind[BulkStatusService].toInstance(mockBulkStatusService)
           )
           .build()
 
       running(application) {
 
-        val request = FakeRequest(GET, submissionsRoute)
-
-        val result = route(application, request).value
+        val result = route(application, FakeRequest(GET, submissionsRoute)).value
 
         status(result) mustEqual OK
         contentAsString(result) must include("Your submission did not process correctly")
-        contentAsString(result) must include("15 of 30 transfers need submitting again")
+        contentAsString(result) must include("5 of 5 transfers need submitting again")
+        org.mockito.Mockito.verify(mockBulkStatusService).getFailedSubmissions(base.Fixtures.testGroupIdentifier)
       }
     }
 
-    "must not show the important banner when no submissions have partially failed" in {
+    "must link View to the Total Failure page only for SH03 failures" in {
 
-      mockServiceCalls()
+      val sh03Failed = SubmissionSummary("STT-SH03-FAILED", None, None, uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionStatus.Draft, java.time.LocalDate.parse("2026-12-01"))
+      val stfFailed  = sh03Failed.copy(submissionId = "STT-STF-FAILED")
+
+      when(mockDashboardService.getDrafts(any[UserId], any[GroupIdentifier])(any[HeaderCarrier])).thenReturn(Future.successful(Seq(sh03Failed, stfFailed)))
+      when(mockDashboardService.getOverdue(any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq.empty))
+      when(mockDashboardService.getReadyToPay(any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq.empty))
+      when(mockDashboardService.getRecent(any[UserId], any[GroupIdentifier], any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq(sh03Failed, stfFailed)))
+
+      val mockBulkStatusService = mock[BulkStatusService]
+      when(mockBulkStatusService.getFailedSubmissions(any[GroupIdentifier])).thenReturn(Future.successful(Seq(
+        FailedSubmission(SubmissionId("STT-SH03-FAILED"), JourneyType.SH03, failedTransfers = 2, totalTransfers = 2),
+        FailedSubmission(SubmissionId("STT-STF-FAILED"), JourneyType.STF, failedTransfers = 2, totalTransfers = 2)
+      )))
 
       val application =
         applicationBuilder(userAnswers = Some(emptyUserAnswers))
           .overrides(
             inject.bind[DashboardService].toInstance(mockDashboardService),
-            inject.bind[BulkStatusService].toInstance(new StubBulkStatusService())
+            inject.bind[BulkStatusService].toInstance(mockBulkStatusService)
           )
           .build()
 
       running(application) {
-
-        val request = FakeRequest(GET, submissionsRoute)
-
-        val result = route(application, request).value
+        val result = route(application, FakeRequest(GET, submissionsRoute)).value
+        val body   = contentAsString(result)
+        val viewLinks = org.jsoup.Jsoup.parse(body).select("table a.govuk-link").eachAttr("href")
 
         status(result) mustEqual OK
-        contentAsString(result) must not include "did not process correctly"
+        viewLinks must contain(routes.SubmissionProcessingErrorController.onPageLoad("STT-SH03-FAILED").url)
+        viewLinks must contain(routes.DraftController.onPageLoad("STT-STF-FAILED").url)
+        viewLinks must not contain routes.SubmissionProcessingErrorController.onPageLoad("STT-STF-FAILED").url
+      }
+    }
+
+    "must not link View to the Total Failure page for an SH03 partial failure" in {
+
+      val sh03Partial = SubmissionSummary("STT-SH03-PARTIAL", None, None, uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionStatus.Draft, java.time.LocalDate.parse("2026-12-01"))
+
+      when(mockDashboardService.getDrafts(any[UserId], any[GroupIdentifier])(any[HeaderCarrier])).thenReturn(Future.successful(Seq(sh03Partial)))
+      when(mockDashboardService.getOverdue(any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq.empty))
+      when(mockDashboardService.getReadyToPay(any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq.empty))
+      when(mockDashboardService.getRecent(any[UserId], any[GroupIdentifier], any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq(sh03Partial)))
+
+      val mockBulkStatusService = mock[BulkStatusService]
+      when(mockBulkStatusService.getFailedSubmissions(any[GroupIdentifier])).thenReturn(Future.successful(Seq(
+        FailedSubmission(SubmissionId("STT-SH03-PARTIAL"), JourneyType.SH03, failedTransfers = 1, totalTransfers = 3, isPartialFailure = true)
+      )))
+
+      val application =
+        applicationBuilder(userAnswers = Some(emptyUserAnswers))
+          .overrides(
+            inject.bind[DashboardService].toInstance(mockDashboardService),
+            inject.bind[BulkStatusService].toInstance(mockBulkStatusService)
+          )
+          .build()
+
+      running(application) {
+        val result = route(application, FakeRequest(GET, submissionsRoute)).value
+        val body   = contentAsString(result)
+        val viewLinks = org.jsoup.Jsoup.parse(body).select("table a.govuk-link").eachAttr("href")
+
+        status(result) mustEqual OK
+        body must include("1 of 3 transfers need submitting again")
+        viewLinks must contain(routes.DraftController.onPageLoad("STT-SH03-PARTIAL").url)
+        viewLinks must not contain routes.SubmissionProcessingErrorController.onPageLoad("STT-SH03-PARTIAL").url
       }
     }
   }
