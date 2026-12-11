@@ -276,13 +276,18 @@ final class TransactionSubmissionServiceImpl @Inject()(
     Future.successful(())
   }
 
+  // The accepted transfers are submitted, so the draft is deleted for STF and SH03 alike: the submission shows in
+  // the recent submissions table with its submitted status, not as a draft. Only a total SH03 failure keeps its draft.
   private def handleBulkPartialFailure(pf: SubmissionCreateResponsePartialFailure, fileName: Option[String], numberOfRows: Int)
-                                      (using req: StcDataRequest[?]): Future[Unit] = {
+                                      (using req: StcDataRequest[?], hc: HeaderCarrier): Future[Unit] = {
     val submissionId = pf.submissionId
     val journeyType = req.userAnswers.journeyType
     logger.warn(s"Partial failure for ${journeyType.value} bulk submission $submissionId - errors stored in bulk service status repository.")
     val group = GroupIdentifier(req.request.groupIdentifier)
-    bulkStatusService.markAsPartiallyFailed(group, submissionId, pf.failedRecords, journeyType, fileName, numberOfRows)
+    for {
+      _ <- bulkStatusService.markAsPartiallyFailed(group, submissionId, pf.failedRecords, journeyType, fileName, numberOfRows)
+      _ <- deleteDraftAfterFailure(submissionId)
+    } yield ()
   }
 
   private def handleBulkFailure(submissionId: SubmissionId, fileName: Option[String], numberOfRows: Int)
@@ -302,7 +307,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
       case JourneyType.SH03 => discardUploadedFile(userAnswers)
     }
 
-  // STF only: so it doesn't appear as a draft on the recentSubmission page
+  // Total STF failures and all partial failures: so it doesn't appear as a draft on the recentSubmission page
   private def deleteDraftAfterFailure(submissionId: SubmissionId)(implicit hc: HeaderCarrier): Future[Unit] =
     saveAndReturnClient.deleteDraft(submissionId).recover { case NonFatal(_) => () }
 

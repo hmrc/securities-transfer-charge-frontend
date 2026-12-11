@@ -206,13 +206,13 @@ class SubmissionsControllerSpec extends SpecBase with MockitoSugar {
       }
     }
 
-    "must not link View to the Total Failure page for an SH03 partial failure" in {
+    "must show a partial failure in the table with its submitted status, linked to its submission details" in {
 
-      val sh03Partial = SubmissionSummary("STT-SH03-PARTIAL", None, None, uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionStatus.Draft, java.time.LocalDate.parse("2026-12-01"))
+      val sh03Partial = SubmissionSummary("STT-SH03-PARTIAL", Some("2027-01-02"), None, uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionStatus.ReadyToPay, java.time.LocalDate.parse("2026-12-01"))
 
-      when(mockDashboardService.getDrafts(any[UserId], any[GroupIdentifier])(any[HeaderCarrier])).thenReturn(Future.successful(Seq(sh03Partial)))
+      when(mockDashboardService.getDrafts(any[UserId], any[GroupIdentifier])(any[HeaderCarrier])).thenReturn(Future.successful(Seq.empty))
       when(mockDashboardService.getOverdue(any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq.empty))
-      when(mockDashboardService.getReadyToPay(any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq.empty))
+      when(mockDashboardService.getReadyToPay(any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq(sh03Partial)))
       when(mockDashboardService.getRecent(any[UserId], any[GroupIdentifier], any[SubscriptionId])(any[HeaderCarrier])).thenReturn(Future.successful(Seq(sh03Partial)))
 
       val mockBulkStatusService = mock[BulkStatusService]
@@ -235,7 +235,9 @@ class SubmissionsControllerSpec extends SpecBase with MockitoSugar {
 
         status(result) mustEqual OK
         body must include("1 of 3 transfers need submitting again")
-        viewLinks must contain(routes.DraftController.onPageLoad("STT-SH03-PARTIAL").url)
+        body must not include "Not submitted"
+        viewLinks must contain(routes.SubmissionDetailsController.onPageLoad("STT-SH03-PARTIAL").url)
+        viewLinks must not contain routes.DraftController.onPageLoad("STT-SH03-PARTIAL").url
         viewLinks must not contain routes.SubmissionProcessingErrorController.onPageLoad("STT-SH03-PARTIAL").url
       }
     }

@@ -373,17 +373,35 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       }
     }
 
-    "Keep the draft and the uploaded file when ETMP accepts only some of the rows" in new BulkSetup {
+    trait BulkPartialFailureSetup extends BulkSetup {
       val mockBulkStatusService: BulkStatusService = mock[BulkStatusService]
       when(mockBulkStatusService.markAsProcessing(any(), any())).thenReturn(Future.unit)
       when(mockBulkStatusService.markAsPartiallyFailed(any(), any(), any(), any(), any(), any())).thenReturn(Future.unit)
-      when(mockUserAnswers.journeyType).thenReturn(JourneyType.SH03)
       val serviceWithMockStatus = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, mockBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
+      val rows = List(Fixtures.testValidatedStcRow, Fixtures.testValidatedStcRow)
       etmpRespondsWith(partialFailure)
-      whenReady(serviceWithMockStatus.submitBulkSh03(List(Fixtures.testValidatedStcRow, Fixtures.testValidatedStcRow))) { _ =>
-        verify(mockBulkStatusService, Mockito.timeout(1000).times(1)).markAsPartiallyFailed(any(), any(), any(), any(), any(), any())
-        verify(mockSaveAndReturnClient, never()).deleteDraft(any[SubmissionId])(any[HeaderCarrier])
-        verify(mockParsedStcRowsRepository, never()).delete(any[String])
+    }
+
+    // Some transfers were submitted, so the submission is no longer a draft. Only a total SH03 failure keeps its draft.
+    "Delete the STF draft when ETMP accepts only some of the rows" in new BulkPartialFailureSetup {
+      when(mockUserAnswers.journeyType).thenReturn(JourneyType.STF)
+      whenReady(serviceWithMockStatus.submitBulkStf(rows)) { _ =>
+        verify(mockSaveAndReturnClient, Mockito.timeout(1000).times(1)).deleteDraft(eqTo(submissionId))(any[HeaderCarrier])
+      }
+    }
+
+    "Delete the SH03 draft when ETMP accepts only some of the rows" in new BulkPartialFailureSetup {
+      when(mockUserAnswers.journeyType).thenReturn(JourneyType.SH03)
+      whenReady(serviceWithMockStatus.submitBulkSh03(rows)) { _ =>
+        verify(mockSaveAndReturnClient, Mockito.timeout(1000).times(1)).deleteDraft(eqTo(submissionId))(any[HeaderCarrier])
+      }
+    }
+
+    "Not save the draft without its file reference when ETMP accepts only some of the SH03 rows" in new BulkPartialFailureSetup {
+      when(mockUserAnswers.journeyType).thenReturn(JourneyType.SH03)
+      whenReady(serviceWithMockStatus.submitBulkSh03(rows)) { _ =>
+        verify(mockSaveAndReturnClient, Mockito.timeout(1000).times(1)).deleteDraft(eqTo(submissionId))(any[HeaderCarrier])
+        verify(mockSaveAndReturnClient, never()).save(any[UserAnswers])(any[HeaderCarrier])
       }
     }
 
