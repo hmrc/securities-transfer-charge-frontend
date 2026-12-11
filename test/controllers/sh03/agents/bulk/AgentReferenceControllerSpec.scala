@@ -32,12 +32,10 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.shared.AgentReferenceFormProvider
-import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers.callFormat
 import uk.gov.hmrc.securitiestransferchargefrontend.models.shared.AgentReference
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, Mode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkAgentReferencePage
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.FileNotSavedReturnPage
 import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.agents.bulk.AgentReferenceView
 
@@ -164,7 +162,7 @@ class AgentReferenceControllerSpec extends SpecBase {
         }
       }
 
-      "must save this page in check mode as the page to return to and redirect to Your File Will Not Be Saved" in {
+      "must save the answer in check mode and redirect to Your File Will Not Be Saved" in {
         val answerPersistenceService = mock[AnswerPersistenceService]
         when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
         val navigator = mock[Navigator]
@@ -176,7 +174,6 @@ class AgentReferenceControllerSpec extends SpecBase {
 
         val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
         verify(answerPersistenceService).save(captor.capture())(any[HeaderCarrier])
-        captor.getValue.get(FileNotSavedReturnPage) mustBe Some(agentsSh03BulkRoutes.AgentReferenceController.onPageLoad(CheckMode))
         captor.getValue.fileUploadReference mustBe Some("file-ref")
         verify(navigator, never()).nextPage(any(), any(), any(), any())(any())
       }

@@ -28,8 +28,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.shared.RoleAtPurc
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.RoleAtPurchasingCompany
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{Mode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
-import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers.callFormat
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.{BulkRoleAtPurchasingCompanyPage, FileNotSavedReturnPage}
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkRoleAtPurchasingCompanyPage
 import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.agents.bulk.RoleAtPurchasingCompanyView
 
@@ -89,8 +88,7 @@ class RoleAtPurchasingCompanyController @Inject()(
             // The file is only dropped if the user confirms Return to dashboard on the next page
             case Some(_) if isReturn(request) =>
               for {
-                withRole       <- Future.fromTry(request.userAnswers.set(BulkRoleAtPurchasingCompanyPage, value))
-                updatedAnswers <- Future.fromTry(withRole.set(FileNotSavedReturnPage, routes.RoleAtPurchasingCompanyController.onPageLoad(mode)))
+                updatedAnswers <- Future.fromTry(request.userAnswers.set(BulkRoleAtPurchasingCompanyPage, value))
                 _              <- answerPersistenceService.save(updatedAnswers)
               } yield Redirect(sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad())
 
@@ -108,14 +106,14 @@ class RoleAtPurchasingCompanyController @Inject()(
       )
   }
 
-  private val rolePage: Call = routes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode)
+  // A def, not a val: the routes prefix is only set after the controller is created
+  private def rolePage: Call = routes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode)
 
   // The role is removed either way. Save and return goes to the 'Your file will not be saved' page,
   // so the file is only dropped if the user confirms Return to dashboard there.
   private def removeRoleAndRedirect(implicit request: StcDataRequest[AnyContent]): Future[Result] =
     for {
-      withoutRole    <- Future.fromTry(request.userAnswers.remove(BulkRoleAtPurchasingCompanyPage))
-      updatedAnswers <- if isReturn(request) then Future.fromTry(withoutRole.set(FileNotSavedReturnPage, rolePage)) else Future.successful(withoutRole)
+      updatedAnswers <- Future.fromTry(request.userAnswers.remove(BulkRoleAtPurchasingCompanyPage))
       _              <- answerPersistenceService.save(updatedAnswers.setNextPage(rolePage))
     } yield Redirect(
       if isReturn(request) then sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad()

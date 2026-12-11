@@ -29,8 +29,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.forms.shared.AgentReferenceF
 import uk.gov.hmrc.securitiestransferchargefrontend.models.shared.AgentReference
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, JourneyType, Mode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
-import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers.callFormat
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.{BulkAgentReferencePage, FileNotSavedReturnPage}
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkAgentReferencePage
 import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.agents.bulk.AgentReferenceView
 
@@ -85,10 +84,7 @@ class AgentReferenceController @Inject()(
               // In check mode the file has already been uploaded and is not kept on Save and return,
               // so warn the user first and let them come back here
               if isReturn(request) && mode == CheckMode then
-                for {
-                  withReturnPage <- Future.fromTry(updatedAnswers.set(FileNotSavedReturnPage, routes.AgentReferenceController.onPageLoad(CheckMode)))
-                  _              <- answerPersistenceService.save(withReturnPage)
-                } yield sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad()
+                answerPersistenceService.save(updatedAnswers).map(_ => sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad())
               else navigator.nextPage(BulkAgentReferencePage, mode, updatedAnswers, isReturn(request))
           } yield Redirect(nextPage)
       )

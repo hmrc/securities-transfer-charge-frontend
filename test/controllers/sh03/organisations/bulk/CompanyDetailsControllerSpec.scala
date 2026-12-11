@@ -32,12 +32,10 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.organisations.bulk.CompanyDetailsFormProvider
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.SH03
-import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers.callFormat
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.bulk.CompanyDetails
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, Mode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkCompanyDetailsPage
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.FileNotSavedReturnPage
 import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.organisations.bulk.CompanyDetailsView
 
@@ -215,7 +213,7 @@ class CompanyDetailsControllerSpec extends SpecBase with MockitoSugar {
         }
       }
 
-      "must save this page in check mode as the page to return to and redirect to Your File Will Not Be Saved" in {
+      "must save the answer in check mode and redirect to Your File Will Not Be Saved" in {
         val answerPersistenceService = mock[AnswerPersistenceService]
         when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
         val navigator = mock[Navigator]
@@ -227,7 +225,6 @@ class CompanyDetailsControllerSpec extends SpecBase with MockitoSugar {
 
         val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
         verify(answerPersistenceService).save(captor.capture())(any[HeaderCarrier])
-        captor.getValue.get(FileNotSavedReturnPage) mustBe Some(sh03OrgBulkRoutes.CompanyDetailsController.onPageLoad(CheckMode))
         captor.getValue.fileUploadReference mustBe Some("file-ref")
         verify(navigator, never()).nextPage(any(), any(), any(), any())(any())
       }

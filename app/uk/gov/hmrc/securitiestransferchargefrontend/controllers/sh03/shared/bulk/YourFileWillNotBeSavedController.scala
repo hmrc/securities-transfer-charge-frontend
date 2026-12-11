@@ -27,8 +27,6 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk.routes as sh03AgentBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.bulk.routes as sh03OrgBulkRoutes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers.callFormat
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.FileNotSavedReturnPage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{ParsedStcRowsRepository, SessionRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.DraftDeletion
@@ -55,11 +53,12 @@ class YourFileWillNotBeSavedController @Inject()(
 
   def onPageLoad(): Action[AnyContent] = (stcAuthEnrolled andThen getData andThen requireData) {
     implicit request =>
-      // The back link and Continue my submission go back to the page the user clicked Save and return on
-      (templateInstructions, request.userAnswers.get(FileNotSavedReturnPage)) match {
-        case (Some(_), Some(cameFrom)) =>
+      // Continue my submission goes to check your answers, which sends the user to any missing answer.
+      // The back link uses the browser history, so it goes to the page the user clicked Save and return on.
+      (templateInstructions, checkYourAnswers) match {
+        case (Some(_), Some(continueCall)) =>
           val deletion = DraftDeletion.from(request.userAnswers, clock, appConfig.draftTtlDays)
-          Ok(view(YourFileWillNotBeSavedViewModel(deletion, cameFrom)))
+          Ok(view(YourFileWillNotBeSavedViewModel(deletion, continueCall)))
 
         case _ =>
           Redirect(routes.JourneyRecoveryController.onPageLoad())
@@ -74,8 +73,7 @@ class YourFileWillNotBeSavedController @Inject()(
           val userAnswers = request.userAnswers
           // Without the file the draft resumes at the template page, so the user uploads it again
           for {
-            draft <- Future.fromTry(userAnswers.remove(FileNotSavedReturnPage))
-            _     <- answerPersistenceService.save(draft.clearFileUploadReference().setNextPage(templateInstructionsPage))
+            _     <- answerPersistenceService.save(userAnswers.clearFileUploadReference().setNextPage(templateInstructionsPage))
             _     <- userAnswers.fileUploadReference.fold(Future.unit)(parsedStcRowsRepository.delete)
             _     <- sessionRepository.clear(userAnswers.userId)
           } yield Redirect(dashboardRoutes.DashboardController.onPageLoad())
@@ -84,6 +82,13 @@ class YourFileWillNotBeSavedController @Inject()(
           Future.successful(Redirect(routes.JourneyRecoveryController.onPageLoad()))
       }
   }
+
+  private def checkYourAnswers(implicit request: StcDataRequest[?]): Option[Call] =
+    request.request.affinityGroup match {
+      case AffinityGroup.Organisation => request.userAnswers.fileUploadReference.map(sh03OrgBulkRoutes.CheckYourAnswersController.onPageLoad)
+      case AffinityGroup.Agent        => Some(sh03AgentBulkRoutes.CheckYourAnswersController.onPageLoad())
+      case _                          => None
+    }
 
   private def templateInstructions(implicit request: StcDataRequest[?]): Option[Call] =
     request.request.affinityGroup match {

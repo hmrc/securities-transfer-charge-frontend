@@ -41,8 +41,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.BulkConfirmationDetailsPage
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.bulk.CompanyDetails
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.RoleAtPurchasingCompany
-import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers.callFormat
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.{BulkCheckYourAnswersPage, BulkCompanyDetailsPage, BulkRoleAtPurchasingCompanyPage, FileNotSavedReturnPage}
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.{BulkCheckYourAnswersPage, BulkCompanyDetailsPage, BulkRoleAtPurchasingCompanyPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{ParsedStcRowsRepository, SessionRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.TransactionSubmissionService
 import uk.gov.hmrc.securitiestransferchargefrontend.services.sh03.organisations.bulk.CheckYourAnswersService
@@ -221,9 +220,8 @@ class CheckYourAnswersControllerSpec extends SpecBase with MockitoSugar with Fil
         }
       }
 
-      "must save check your answers as the page to return to and redirect to Your File Will Not Be Saved without clearing or submitting anything when Save and return is clicked" in {
+      "must redirect to Your File Will Not Be Saved without saving, clearing or submitting anything when Save and return is clicked" in {
         val answerPersistenceService = mock[AnswerPersistenceService]
-        when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
 
         val application = applicationBuilder(userAnswers = Some(userAnswersWithFileRef), affinityGroup = organisationAffinity, sessionRepository = mockSessionRepository)
           .overrides(
@@ -245,9 +243,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with MockitoSugar with Fil
           status(result) mustEqual SEE_OTHER
           redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad().url
 
-          val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
-          verify(answerPersistenceService).save(captor.capture())(any[HeaderCarrier])
-          captor.getValue.get(FileNotSavedReturnPage) mustBe Some(sh03OrgBulkRoutes.CheckYourAnswersController.onPageLoad(reference))
+          verify(answerPersistenceService, never()).save(any[UserAnswers])(any[HeaderCarrier])
           verify(mockSessionRepository, never()).clear(any())
           verify(mockRepository, never()).findDocumentByReference(anyString())
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
