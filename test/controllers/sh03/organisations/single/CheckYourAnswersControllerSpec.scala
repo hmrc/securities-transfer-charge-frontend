@@ -40,7 +40,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.navigation.{Navigator, PageC
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.{CyaPage, ErrorPage, Page}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.*
 import uk.gov.hmrc.securitiestransferchargefrontend.queries.Gettable
-import uk.gov.hmrc.securitiestransferchargefrontend.services.TransactionSubmissionService
+import uk.gov.hmrc.securitiestransferchargefrontend.services.{SingleSubmissionOutcome, TransactionSubmissionService}
 
 import java.time.LocalDate
 import scala.concurrent.Future
@@ -174,6 +174,42 @@ class CheckYourAnswersControllerSpec extends SpecBase {
         }
       }
       
+      "must redirect to the submission system failure page when the submission outcome is SystemFailure" in {
+        val mockTransactionSubmissionService = mock[TransactionSubmissionService]
+        when(mockTransactionSubmissionService.submitSingleSh03(using any[StcDataRequest[?]]()))
+          .thenReturn(Future.successful(SingleSubmissionOutcome.SystemFailure))
+
+        val application = applicationBuilder(userAnswers = Some(completeUserAnswers))
+          .overrides(bind[TransactionSubmissionService].toInstance(mockTransactionSubmissionService))
+          .build()
+
+        running(application) {
+          val request = FakeRequest(POST, routes.CheckYourAnswersController.onSubmit().url)
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.SubmissionProcessingErrorController.onSystemFailure().url
+        }
+      }
+
+      "must redirect to the submission validation failure page when the submission outcome is ValidationFailure" in {
+        val mockTransactionSubmissionService = mock[TransactionSubmissionService]
+        when(mockTransactionSubmissionService.submitSingleSh03(using any[StcDataRequest[?]]()))
+          .thenReturn(Future.successful(SingleSubmissionOutcome.ValidationFailure))
+
+        val application = applicationBuilder(userAnswers = Some(completeUserAnswers))
+          .overrides(bind[TransactionSubmissionService].toInstance(mockTransactionSubmissionService))
+          .build()
+
+        running(application) {
+          val request = FakeRequest(POST, routes.CheckYourAnswersController.onSubmit().url)
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.SubmissionProcessingErrorController.onValidationFailure().url
+        }
+      }
+
       "must return to the dashboard without submitting when Save and return is clicked" in {
         val mockNavigator = mock[Navigator]
         val mockTransactionSubmissionService = mock[TransactionSubmissionService]

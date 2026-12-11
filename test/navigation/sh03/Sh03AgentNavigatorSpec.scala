@@ -35,7 +35,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.*
 import uk.gov.hmrc.securitiestransferchargefrontend.models.shared.AgentReference
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.sh03.agents.Sh03AgentNavigator
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.Page
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.{Page, SubmissionProcessingErrorPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.*
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.*
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.shared.CheckYourAnswersPage
@@ -448,6 +448,11 @@ class Sh03AgentNavigatorSpec extends SpecBase with ScalaFutures {
       val answers = emptyUserAnswers.set(CompanyDetailsPage, companyDetails.copy(isPlc = false)).get
       val result = navigator.previousPage(ChargingPointPage, NormalMode, answers)
       result mustBe sh03AgentSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad(NormalMode)
+    }
+
+    "must go from the SubmissionProcessingErrorPage back to Check your answers" in {
+      val result = navigator.previousPage(SubmissionProcessingErrorPage, NormalMode, emptyUserAnswers)
+      result mustBe sh03AgentSingleRoutes.CheckYourAnswersController.onPageLoad()
     }
 
     "must go from the RoleAtPurchasingCompanyPage to ChargingPointPage" in {

@@ -33,7 +33,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.SH03
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.*
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.sh03.organisations.Sh03OrgNavigator
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.Page
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.{Page, SubmissionProcessingErrorPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.*
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.{BulkCheckYourAnswersPage, BulkCompanyDetailsPage, BulkRoleAtPurchasingCompanyPage, CannotSubmitFormErrorPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.shared.CheckYourAnswersPage
@@ -279,6 +279,11 @@ class Sh03OrgNavigatorSpec extends SpecBase with ScalaFutures {
         "must go from the CannotSubmitFormErrorPage to BulkRoleAtPurchasingCompanyPage" in {
           val result = navigator.previousPage(CannotSubmitFormErrorPage, NormalMode, emptyUserAnswers)
           result mustBe sh03OrgBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(NormalMode)
+        }
+
+        "must go from the SubmissionProcessingErrorPage back to Check your answers" in {
+          val result = navigator.previousPage(SubmissionProcessingErrorPage, NormalMode, emptyUserAnswers)
+          result mustBe sh03OrgSingleRoutes.CheckYourAnswersController.onPageLoad()
         }
 
         "must go from the CheckYourAnswersPage to RoleAtPurchasingCompanyPage" in {

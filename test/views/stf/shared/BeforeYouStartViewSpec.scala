@@ -82,8 +82,10 @@ class BeforeYouStartViewSpec extends ViewBaseSpec {
             List(ExpectedContent.step1(affinityKey), ExpectedContent.step2)
         }
 
-        "must have a back link to the dashboard" in {
-          doc.select(".govuk-back-link").attr("href") mustBe dashboardRoutes.DashboardController.onPageLoad().url
+        "must have a back link that goes to the previous page" in {
+          val backLink = doc.select(".govuk-back-link")
+          backLink.size() mustBe 1
+          backLink.attr("href") mustBe "#"
         }
 
         "must submit to the STF before you start page" in {

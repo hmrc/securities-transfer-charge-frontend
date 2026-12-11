@@ -25,12 +25,13 @@ import play.twirl.api.HtmlFormat
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes as submissionErrorRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.isReturn
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{Mode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.shared.CheckYourAnswersPage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{CyaHtmlData, CyaHtmlRepository}
-import uk.gov.hmrc.securitiestransferchargefrontend.services.TransactionSubmissionService
+import uk.gov.hmrc.securitiestransferchargefrontend.services.{SingleSubmissionOutcome, TransactionSubmissionService}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.sh03.TaxDueCalculationService
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.govuk.summarylist.*
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.sh03.agents.CheckYourAnswersRowBuilder
@@ -109,7 +110,10 @@ class CheckYourAnswersController @Inject()(
         .map(Redirect)
   }
 
-  private def nextUrl(success: Boolean)(implicit request: StcDataRequest[?]): Future[Call] =
-    if success then navigator.nextPage(CheckYourAnswersPage, NormalMode, TransactionSubmissionService.clearedUserAnswers(request))
-    else Future.successful(navigator.errorPage(CheckYourAnswersPage))
+  private def nextUrl(outcome: SingleSubmissionOutcome)(implicit request: StcDataRequest[?]): Future[Call] =
+    outcome match {
+      case SingleSubmissionOutcome.Submitted         => navigator.nextPage(CheckYourAnswersPage, NormalMode, TransactionSubmissionService.clearedUserAnswers(request))
+      case SingleSubmissionOutcome.SystemFailure     => Future.successful(submissionErrorRoutes.SubmissionProcessingErrorController.onSystemFailure())
+      case SingleSubmissionOutcome.ValidationFailure => Future.successful(submissionErrorRoutes.SubmissionProcessingErrorController.onValidationFailure())
+    }
 }

@@ -1414,6 +1414,19 @@ submissions.noRecentSubmissions = You have no submissions from the last 18 month
 submissions.noDraftSubmissions = You have no draft submissions.
 submissions.draftDeleted.banner.title = Success
 submissions.draftDeleted.banner.heading = Draft submission {0} has been deleted.
+submissions.failed.banner.title = Important
+submissions.failed.banner.heading.single = Your submission did not process correctly
+submissions.failed.banner.heading.multiple = Your submissions did not process correctly
+submissions.failed.banner.item = Submission {0}: {1} of {2} transfers need submitting again
+
+submissionProcessingError.title = Your submission was not processed
+submissionProcessingError.heading = Your submission was not processed
+submissionProcessingError.p1 = Submission {0} was not processed correctly, your transfers have not been reported to HMRC.
+submissionProcessingError.stf.p2 = You must create a new submission and upload your file {0} again.
+submissionProcessingError.stf.button = Create new submission
+submissionProcessingError.sh03.p2 = Your submission is saved as a draft, you will need to upload file {0} again and submit it.
+submissionProcessingError.sh03.button = Go to draft
+submissionProcessingError.returnToDashboard = Return to dashboard
 submissions.noReadyToPaySubmissions = You have no ready to pay submissions.
 submissions.noOverdueSubmissions = You have no overdue submissions.
 
@@ -1582,3 +1595,11 @@ org.stf.beforeYouStart.step1 = Tell us about the seller and the securities being
 agent.stf.beforeYouStart.step1 = Tell us about the buyer, seller, and the securities. This includes the consideration, type of securities and if the buyer is applying for a relief.
 stf.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point.
 stf.beforeYouStart.p3 = Once your payment has been processed, a transfer reference number will be generated for each transfer. Use this to confirm the transfers have been reported to HMRC and the tax paid.
+
+submissionProcessingError.title = Your submission was not processed
+submissionProcessingError.heading = Your submission was not processed
+submissionProcessingError.notProcessed = Submission {0} was not processed correctly, your transfer has not been reported to HMRC.
+submissionProcessingError.systemFailure.draft = Your submission is saved as a draft, you will need to submit it again.
+submissionProcessingError.validationFailure.draft = Your submission is saved as a draft. Contact HMRC to submit it again.
+submissionProcessingError.continueSubmission = Continue submission
+submissionProcessingError.goToDraft = Go to draft

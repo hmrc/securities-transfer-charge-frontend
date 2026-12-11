@@ -24,13 +24,13 @@ import uk.gov.hmrc.securitiestransferchargefrontend.clients.registration.Subscri
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.{StcDataRequest, UniqueIdentifier}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.TransferType.*
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{CredentialId, GroupIdentifier, SubmissionId, SubscriptionId, TransferType}
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{Relief, UserAnswers}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, Relief, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.JourneyStatus.{SubmissionFailure, SubmissionSuccess}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.{AuditModel, AuditType, SH03PostSubmissionAuditModelBuilder, STFPostSubmissionAuditModelBuilder}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.Address
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.ValidatedStcRow
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{AffinityData, Agent, Individual, Organisation, SingleTransferAgentDetails, SingleTransferDeclaration, SingleTransferRequest, StfTransaction}
-import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{CyaHtmlRepository, TransactionResponseRepository, UpscanJourneyRepository}
+import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{CyaHtmlRepository, ParsedStcRowsRepository, TransactionResponseRepository, UpscanJourneyRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.TransactionSubmissionService.*
 import uk.gov.hmrc.securitiestransferchargefrontend.utils.HeaderCarrierCreator
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.*
@@ -39,9 +39,12 @@ import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.control.NonFatal
 
+enum SingleSubmissionOutcome:
+  case Submitted, SystemFailure, ValidationFailure
+
 trait TransactionSubmissionService:
-  def submitSingleStf(implicit request: StcDataRequest[?]): Future[Boolean]
-  def submitSingleSh03(implicit request: StcDataRequest[?]): Future[Boolean]
+  def submitSingleStf(implicit request: StcDataRequest[?]): Future[SingleSubmissionOutcome]
+  def submitSingleSh03(implicit request: StcDataRequest[?]): Future[SingleSubmissionOutcome]
   def submitBulkStf(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean]
   def submitBulkSh03(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean]
 
@@ -57,21 +60,22 @@ final class TransactionSubmissionServiceImpl @Inject()(
   auditService                  : AuditService,
   upscanJourneyRepository       : UpscanJourneyRepository,
   checksumService               : ChecksumService,
-  reliefsService                : ReliefsService)(
+  reliefsService                : ReliefsService,
+  parsedStcRowsRepository       : ParsedStcRowsRepository)(
   implicit ec                   : ExecutionContext
 ) extends TransactionSubmissionService with Logging {
 
-  override def submitSingleStf(using request: StcDataRequest[?]): Future[Boolean] =
+  override def submitSingleStf(using request: StcDataRequest[?]): Future[SingleSubmissionOutcome] =
     submitSingle(STF)
 
-  override def submitSingleSh03(using request: StcDataRequest[?]): Future[Boolean] =
+  override def submitSingleSh03(using request: StcDataRequest[?]): Future[SingleSubmissionOutcome] =
     submitSingle(SH03)
 
-  private def submitSingle(transferType: TransferType)(using request: StcDataRequest[?]): Future[Boolean] = {
+  private def submitSingle(transferType: TransferType)(using request: StcDataRequest[?]): Future[SingleSubmissionOutcome] = {
     implicit val hc: HeaderCarrier = headerCarrierCreator.create(request)
     val submissionId = request.userAnswers.submissionId
     val submit = submitFunctionFor(transferType)
-    for {
+    val attempt = for {
       subscription <- subscriptionService.getSubscription(request.request.subscriptionId)
       affinityData = getAffinityData(subscription)(request.request.affinityGroup)
       reliefs <- reliefsFor(submissionId)
@@ -83,13 +87,29 @@ final class TransactionSubmissionServiceImpl @Inject()(
           reliefs
         )
       }
+    } yield (response, affinityData, reliefs)
 
-      _ = response.fold(
-        onSuccess        = handleSingleSuccess(transferType, affinityData, reliefs.getOrElse(Seq.empty)),
-        onPartialFailure = handleSinglePartialFailure(transferType),
-        onFailure        = handleSingleFailure(transferType, submissionId)
-      )
-    } yield response.isSuccessful
+    // Anything that goes wrong getting a response (subscription, reliefs or ETMP itself, e.g. a 5xx) is a system failure.
+    // The handlers below stay outside the recover so that a problem in them is never reported as a failed submission.
+    attempt.map(Option(_)).recover { case NonFatal(e) =>
+      logger.warn(s"Submitting ${transferType.toString} $submissionId failed", e)
+      None
+    }.map {
+      case Some((response, affinityData, reliefs)) =>
+        response.fold(
+          onSuccess        = handleSingleSuccess(transferType, affinityData, reliefs.getOrElse(Seq.empty)),
+          onPartialFailure = handleSinglePartialFailure(transferType),
+          onFailure        = handleSingleFailure(transferType, submissionId)
+        )
+        response match {
+          case _: SubmissionCreateResponseSuccess        => SingleSubmissionOutcome.Submitted
+          case SubmissionCreateResponseValidationFailure => SingleSubmissionOutcome.ValidationFailure
+          case _                                         => SingleSubmissionOutcome.SystemFailure
+        }
+      case None =>
+        handleSingleFailure(transferType, submissionId)
+        SingleSubmissionOutcome.SystemFailure
+    }
   }
 
   override def submitBulkStf(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean] = {
@@ -122,7 +142,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
       _ = response.fold(
         onSuccess        = handleBulkSuccess(transferType, affinityData, rows.size, reliefs.getOrElse(Seq.empty)),
         onPartialFailure = handleBulkPartialFailure(transferType),
-        onFailure        = handleBulkFailure(transferType, submissionId)
+        onFailure        = uploadedFileName.flatMap(fileName => handleBulkFailure(submissionId, fileName, rows.size))
       )
       _ <- if (response.hasAcceptedTransfers) storeUploadedFileChecksum(group) else Future.unit
     } yield response.isSuccessful
@@ -211,6 +231,18 @@ final class TransactionSubmissionServiceImpl @Inject()(
       case None            => Future.successful(None)
     }
 
+  private def uploadedFileName(using request: StcDataRequest[?]): Future[Option[String]] =
+    request.userAnswers.fileUploadReference match {
+      case Some(reference) =>
+        upscanJourneyRepository.find(reference)
+          .map(_.flatMap(_.uploadDetails).map(_.fileName))
+          .recover { case NonFatal(e) =>
+            logger.warn(s"Unable to find the uploaded file name for reference $reference", e)
+            None
+          }
+      case None => Future.successful(None)
+    }
+
   private def handleBulkSuccess(transferType: TransferType, affinityData: AffinityData, totalTransfers: Int, reliefs: Seq[Relief])(successResponse: SubmissionCreateResponseSuccess)
                                  (implicit hc: HeaderCarrier, request: StcDataRequest[?]): Unit = {
     val (subscriptionId, affinityGroup, credentialId) = extractComponentsFrom(request)
@@ -251,11 +283,44 @@ final class TransactionSubmissionServiceImpl @Inject()(
     bulkStatusService.markAsPartiallyFailed(group, submissionId, pf.failedRecords)
   }
 
-  private def handleBulkFailure(transferType: TransferType, submissionId: SubmissionId)(using req: StcDataRequest[?]): Future[Unit] = Future {
-    logger.warn(s"Submission failure for ${transferType.toString} submission ${submissionId}")
+  private def handleBulkFailure(submissionId: SubmissionId, fileName: Option[String], numberOfRows: Int)
+                               (using req: StcDataRequest[?], hc: HeaderCarrier): Future[Unit] = {
+    val journeyType = req.userAnswers.journeyType
+    logger.warn(s"Submission failure for ${journeyType.value} bulk submission ${submissionId}")
     val group = GroupIdentifier(req.request.groupIdentifier)
-    bulkStatusService.markAsFailed(group, submissionId)
+    for {
+      _ <- bulkStatusService.markAsFailed(group, submissionId, journeyType, fileName, numberOfRows)
+      _ <- cleanUpAfterFailure(journeyType, req.userAnswers)
+    } yield ()
   }
+
+  private def cleanUpAfterFailure(journeyType: JourneyType, userAnswers: UserAnswers)(implicit hc: HeaderCarrier): Future[Unit] =
+    journeyType match {
+      case JourneyType.STF  => deleteDraftAfterFailure(userAnswers.submissionId)
+      case JourneyType.SH03 => discardUploadedFile(userAnswers)
+    }
+
+  // STF only: so it doesn't appear as a draft on the recentSubmission page
+  private def deleteDraftAfterFailure(submissionId: SubmissionId)(implicit hc: HeaderCarrier): Future[Unit] =
+    saveAndReturnClient.deleteDraft(submissionId).recover { case NonFatal(_) => () }
+
+  // SH03 only: remove the file reference from userAnswers and delete the parsed rows
+  private def discardUploadedFile(userAnswers: UserAnswers)(implicit hc: HeaderCarrier): Future[Unit] =
+    for {
+      _ <- saveWithoutFileReference(userAnswers)
+      _ <- userAnswers.fileUploadReference.fold(Future.unit)(deleteParsedRows)
+    } yield ()
+
+  private def saveWithoutFileReference(userAnswers: UserAnswers)(implicit hc: HeaderCarrier): Future[Unit] =
+    saveAndReturnClient.save(userAnswers.clearFileUploadReference())
+      .recover { case NonFatal(e) =>
+        logger.warn(s"Failed to save submission ${userAnswers.submissionId} without its file reference", e)
+      }
+
+  private def deleteParsedRows(reference: String): Future[Unit] =
+    parsedStcRowsRepository.delete(reference).recover { case NonFatal(e) =>
+      logger.warn(s"Failed to delete the parsed rows for file reference $reference", e)
+    }
 
   private def sendSubmissionDataToAudit(
     transferType: TransferType,

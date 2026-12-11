@@ -21,6 +21,7 @@ import base.Fixtures.*
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
 import org.mockito.Mockito.{never, verify, when}
 import org.scalatestplus.mockito.MockitoSugar.mock
+import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.AffinityGroup
@@ -28,8 +29,9 @@ import uk.gov.hmrc.http.UpstreamErrorResponse
 import uk.gov.hmrc.securitiestransferchargefrontend.clients.SaveAndReturnClient
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.FlashKeys
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, UserId}
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.SH03
+import uk.gov.hmrc.securitiestransferchargefrontend.repositories.ProcessingStatusRepository
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.DeleteDraftView
 
 import java.time.Instant
@@ -45,6 +47,12 @@ class DeleteDraftControllerSpec extends SpecBase {
   private val userIdOnly = "microservice.save-and-return-uses-user-id-only"
 
   private val draftNotFound = UpstreamErrorResponse("draft not found", NOT_FOUND)
+
+  private def processingStatusRepository(result: Future[Unit] = Future.unit): ProcessingStatusRepository = {
+    val repository = mock[ProcessingStatusRepository]
+    when(repository.delete(any[SubmissionId])).thenReturn(result)
+    repository
+  }
 
   "Delete Draft Controller" - {
 
@@ -145,10 +153,12 @@ class DeleteDraftControllerSpec extends SpecBase {
           when(mockSaveAndReturnClient.deleteDraft(eqTo(testSubmissionId))(any()))
             .thenReturn(Future.unit)
 
+          val mockProcessingStatusRepository = processingStatusRepository()
+
           val application = applicationBuilder(
             saveAndReturnClient = mockSaveAndReturnClient,
             affinityGroup = affinityGroup
-          ).build()
+          ).overrides(bind[ProcessingStatusRepository].toInstance(mockProcessingStatusRepository)).build()
 
           running(application) {
             val request = FakeRequest(POST, routes.DeleteDraftController.onSubmit(testSubmissionId.value).url)
@@ -159,6 +169,7 @@ class DeleteDraftControllerSpec extends SpecBase {
             redirectLocation(result).value mustEqual routes.SubmissionsController.onPageLoad().url
             flash(result).get(FlashKeys.DeletedDraftSubmissionId).value mustEqual testSubmissionId.value
             verify(mockSaveAndReturnClient).deleteDraft(eqTo(testSubmissionId))(any())
+            verify(mockProcessingStatusRepository).delete(eqTo(testSubmissionId))
           }
         }
       }
@@ -172,7 +183,11 @@ class DeleteDraftControllerSpec extends SpecBase {
         when(mockSaveAndReturnClient.deleteDraft(eqTo(testSubmissionId))(any()))
           .thenReturn(Future.failed(UpstreamErrorResponse("delete failed", INTERNAL_SERVER_ERROR)))
 
-        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient).build()
+        val mockProcessingStatusRepository = processingStatusRepository()
+
+        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient)
+          .overrides(bind[ProcessingStatusRepository].toInstance(mockProcessingStatusRepository))
+          .build()
 
         running(application) {
           val request = FakeRequest(POST, routes.DeleteDraftController.onSubmit(testSubmissionId.value).url)
@@ -180,6 +195,34 @@ class DeleteDraftControllerSpec extends SpecBase {
           val result = route(application, request).value
 
           result.failed.futureValue mustBe an[UpstreamErrorResponse]
+          verify(mockProcessingStatusRepository, never()).delete(any[SubmissionId])
+        }
+      }
+
+      "must still redirect with the flash set when the processing status cannot be deleted" in {
+
+        val mockSaveAndReturnClient = mock[SaveAndReturnClient]
+
+        when(mockSaveAndReturnClient.retrieve(eqTo(testSubmissionId))(any()))
+          .thenReturn(Future.successful(draftAnswers))
+        when(mockSaveAndReturnClient.deleteDraft(eqTo(testSubmissionId))(any()))
+          .thenReturn(Future.unit)
+
+        val mockProcessingStatusRepository = processingStatusRepository(Future.failed(new RuntimeException("mongo down")))
+
+        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient)
+          .overrides(bind[ProcessingStatusRepository].toInstance(mockProcessingStatusRepository))
+          .build()
+
+        running(application) {
+          val request = FakeRequest(POST, routes.DeleteDraftController.onSubmit(testSubmissionId.value).url)
+
+          val result = route(application, request).value
+
+          status(result) mustEqual SEE_OTHER
+          redirectLocation(result).value mustEqual routes.SubmissionsController.onPageLoad().url
+          flash(result).get(FlashKeys.DeletedDraftSubmissionId).value mustEqual testSubmissionId.value
+          verify(mockProcessingStatusRepository).delete(eqTo(testSubmissionId))
         }
       }
 
@@ -211,7 +254,11 @@ class DeleteDraftControllerSpec extends SpecBase {
         when(mockSaveAndReturnClient.retrieve(eqTo(testSubmissionId))(any()))
           .thenReturn(Future.successful(otherGroupsDraft))
 
-        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient).build()
+        val mockProcessingStatusRepository = processingStatusRepository()
+
+        val application = applicationBuilder(saveAndReturnClient = mockSaveAndReturnClient)
+          .overrides(bind[ProcessingStatusRepository].toInstance(mockProcessingStatusRepository))
+          .build()
 
         running(application) {
           val request = FakeRequest(POST, routes.DeleteDraftController.onSubmit(testSubmissionId.value).url)
@@ -220,6 +267,7 @@ class DeleteDraftControllerSpec extends SpecBase {
 
           status(result) mustEqual NOT_FOUND
           verify(mockSaveAndReturnClient, never()).deleteDraft(any())(any())
+          verify(mockProcessingStatusRepository, never()).delete(any[SubmissionId])
         }
       }
 

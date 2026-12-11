@@ -19,10 +19,17 @@ package uk.gov.hmrc.securitiestransferchargefrontend.models.submission
 import play.api.libs.json.{Format, Json, OFormat}
 import uk.gov.hmrc.mongo.play.json.formats.MongoJavatimeFormats
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 
 import java.time.Instant
 
-final case class ProcessingStatus(groupId: GroupIdentifier,submissionId: SubmissionId,status: Status, uploadedAt: Instant = Instant.now())
+final case class ProcessingStatus(groupId: GroupIdentifier,
+                                  submissionId: SubmissionId,
+                                  status: Status,
+                                  uploadedAt: Instant = Instant.now(),
+                                  fileName: Option[String] = None,
+                                  numberOfRows: Option[Int] = None,
+                                  journeyType: Option[JourneyType] = None)
 
 object ProcessingStatus {
   implicit val instantFormat: Format[Instant] = MongoJavatimeFormats.instantFormat
