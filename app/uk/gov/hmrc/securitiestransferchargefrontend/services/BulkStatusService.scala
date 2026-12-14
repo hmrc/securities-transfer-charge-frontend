@@ -30,7 +30,7 @@ trait BulkStatusService {
   def markAsProcessing(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Unit]
   def markAsSuccessful(submissionId: SubmissionId): Future[Unit]
   def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit]
-  def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap): Future[Unit]
+  def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit]
   def getFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]]
   def getFailedSubmission(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[FailedSubmission]]
 }
@@ -50,8 +50,8 @@ final class BulkStatusServiceImpl @Inject()
   override def markAsFailed(groupId: GroupIdentifier, submissionId: SubmissionId, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit] =
     processingStatusRepository.update(groupId, submissionId, Failed, fileName, Some(numberOfRows), Some(journeyType))
 
-  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap): Future[Unit] =
-    processingStatusRepository.update(groupId, submissionId, PartiallyFailed(failures))
+  override def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit] =
+    processingStatusRepository.update(groupId, submissionId, PartiallyFailed(failures), fileName, Some(numberOfRows), Some(journeyType))
 
   override def getFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]] =
     processingStatusRepository.findFailedByGroup(groupId).map(_.sortBy(_.uploadedAt).flatMap(toFailedSubmission))
@@ -59,10 +59,26 @@ final class BulkStatusServiceImpl @Inject()
   override def getFailedSubmission(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[FailedSubmission]] =
     processingStatusRepository.findFailed(groupId, submissionId).map(_.flatMap(toFailedSubmission))
 
+  // Records stored without the number of rows or journey type cannot be shown, so they are left out.
   private def toFailedSubmission(status: ProcessingStatus): Option[FailedSubmission] =
     for {
       rows        <- status.numberOfRows
       journeyType <- status.journeyType
-    } yield FailedSubmission(status.submissionId, journeyType, failedTransfers = rows, totalTransfers = rows, status.fileName)
+      failed      <- failedTransfers(status.status, rows)
+    } yield FailedSubmission(
+      status.submissionId,
+      journeyType,
+      failedTransfers = failed,
+      totalTransfers = rows,
+      fileName = status.fileName,
+      isPartialFailure = status.status != Failed
+    )
+
+  private def failedTransfers(status: Status, rows: Int): Option[Int] =
+    status match {
+      case Failed                      => Some(rows)
+      case PartiallyFailed(rowFailures) => Some(rowFailures.size)
+      case Processing                  => None
+    }
 }
 

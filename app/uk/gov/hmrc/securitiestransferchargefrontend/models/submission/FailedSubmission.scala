@@ -19,8 +19,10 @@ package uk.gov.hmrc.securitiestransferchargefrontend.models.submission
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 
+// isPartialFailure: some transfers were accepted, so the submission exists in ETMP and has submission details
 final case class FailedSubmission(submissionId: SubmissionId,
                                   journeyType: JourneyType,
                                   failedTransfers: Int,
                                   totalTransfers: Int,
-                                  fileName: Option[String] = None)
+                                  fileName: Option[String] = None,
+                                  isPartialFailure: Boolean = false)

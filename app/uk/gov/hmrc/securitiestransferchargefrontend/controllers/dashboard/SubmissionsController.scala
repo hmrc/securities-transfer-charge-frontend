@@ -78,7 +78,7 @@ class SubmissionsController @Inject()(
         allRecent = allRecent,
         isAgent = request.isAgent,
         paginationModel = paginationModel,
-        failedSubmissionIds = failedSubmissions.filter(_.journeyType == JourneyType.SH03).map(_.submissionId.value).toSet
+        failedSubmissionIds = failedSubmissions.filter(f => f.journeyType == JourneyType.SH03 && !f.isPartialFailure).map(_.submissionId.value).toSet
       )
 
       Ok(view(viewModel, request.flash.get(FlashKeys.DeletedDraftSubmissionId), failedSubmissions))
