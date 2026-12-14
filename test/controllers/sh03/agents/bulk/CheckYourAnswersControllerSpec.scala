@@ -34,7 +34,6 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes.JourneyRecoveryController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.FromCheckYourAnswers
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.SH03
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.shared.AgentReference
@@ -298,7 +297,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
         }
       }
 
-      "must redirect to Your File Will Not Be Saved from check your answers without saving, clearing or submitting anything when Save and return is clicked" in {
+      "must redirect to Your File Will Not Be Saved without saving, clearing or submitting anything when Save and return is clicked" in {
         val answerPersistenceService = mock[AnswerPersistenceService]
 
         val application = applicationBuilder(userAnswers = Some(completeUserAnswers), sessionRepository = mockSessionRepository)
@@ -319,7 +318,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
           val result = route(application, request).value
 
           status(result) mustEqual SEE_OTHER
-          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromCheckYourAnswers).url
+          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad().url
 
           verify(answerPersistenceService, never()).save(any[UserAnswers])(any[HeaderCarrier])
           verify(mockSessionRepository, never()).clear(any())

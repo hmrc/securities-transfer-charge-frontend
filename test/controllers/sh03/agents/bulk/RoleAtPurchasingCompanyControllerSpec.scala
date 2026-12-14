@@ -31,8 +31,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.saveAndReturnButtonName
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.shared.RoleAtPurchasingCompanyFormProvider
-import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.YourFileWillNotBeSavedController.FromRole
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{NormalMode, UserAnswers}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.RoleAtPurchasingCompany
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkRoleAtPurchasingCompanyPage
@@ -197,12 +196,37 @@ class RoleAtPurchasingCompanyControllerSpec extends SpecBase {
         val result = route(application, request).value
 
         status(result) mustEqual SEE_OTHER
-        redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromRole, NormalMode).url
+        redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad().url
 
         val saved = savedAnswers(answerPersistenceService)
         saved.get(BulkRoleAtPurchasingCompanyPage) mustBe Some(validData)
         saved.fileUploadReference mustBe Some(reference)
         verify(sessionRepository, never()).clear(any())
+      }
+    }
+
+    "must save the role and redirect to Your File Will Not Be Saved when Save and return is clicked in check mode" in {
+
+      val answerPersistenceService = mock[AnswerPersistenceService]
+      when(answerPersistenceService.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.unit)
+
+      val application = applicationBuilder(userAnswers = Some(emptyUserAnswers.setFileUploadReference(reference)))
+        .overrides(
+          bind[Navigator].qualifiedWith("agentsSh03").toInstance(getNavigator),
+          bind[AnswerPersistenceService].toInstance(answerPersistenceService)
+        )
+        .build()
+
+      running(application) {
+        val request =
+          FakeRequest(POST, routes.RoleAtPurchasingCompanyController.onSubmit(CheckMode).url)
+            .withFormUrlEncodedBody(("role", "director"), (saveAndReturnButtonName, ""))
+
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+        redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad().url
+        savedAnswers(answerPersistenceService).get(BulkRoleAtPurchasingCompanyPage) mustBe defined
       }
     }
 
@@ -376,7 +400,7 @@ class RoleAtPurchasingCompanyControllerSpec extends SpecBase {
           val result = route(application, request).value
 
           status(result) mustEqual SEE_OTHER
-          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad(FromRole, NormalMode).url
+          redirectLocation(result).value mustEqual sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad().url
 
           val saved = savedAnswers(answerPersistenceService)
           saved.get(BulkRoleAtPurchasingCompanyPage) mustBe None

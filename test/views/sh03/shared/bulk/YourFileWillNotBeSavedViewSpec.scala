@@ -66,8 +66,10 @@ class YourFileWillNotBeSavedViewSpec extends ViewBaseSpec {
       link.attr("href") mustBe continueCall.url
     }
 
-    "must have a back link to the check your answers page" in {
-      doc.select(".govuk-back-link").attr("href") mustBe continueCall.url
+    "must have a browser back link" in {
+      val backLink = doc.select(".govuk-back-link")
+      backLink.attr("href") mustBe "#"
+      backLink.attr("data-module") mustBe "hmrc-back-link"
     }
   }
 }

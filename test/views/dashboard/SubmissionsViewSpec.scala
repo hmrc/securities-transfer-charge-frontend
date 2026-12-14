@@ -666,6 +666,60 @@ class SubmissionsViewSpec extends ViewBaseSpec {
     }
   }
 
+  "when submissions partially failed to process" - {
+
+    val partial = FailedSubmission(SubmissionId("STT-123456789"), JourneyType.STF, failedTransfers = 15, totalTransfers = 30, isPartialFailure = true)
+    val total   = FailedSubmission(SubmissionId("STT-100000001"), JourneyType.STF, failedTransfers = 12, totalTransfers = 12)
+
+    "and there is one" - {
+
+      val doc    = view(buildViewModel(recent = overdue), failedSubmissions = Seq(partial))
+      val banner = doc.select(".govuk-notification-banner")
+
+      "use the singular heading" in {
+        banner.select(".govuk-notification-banner__heading").text() mustBe "Your submission did not process correctly"
+      }
+
+      "say how many of the transfers need submitting again" in {
+        banner.select("li").eachText().asScala mustBe Seq("Submission STT-123456789: 15 of 30 transfers need submitting again")
+      }
+
+      "link the submission ID to its submission details page" in {
+        banner.select("li a.govuk-notification-banner__link").attr("href") mustBe
+          routes.SubmissionDetailsController.onPageLoad("STT-123456789").url
+      }
+
+      "still show the submission in the recent submissions table" in {
+        doc.select(s"#${SubmissionTabIds.Recent} table tbody tr").size() mustBe overdue.size
+      }
+    }
+
+    "and there are partial and total failures" - {
+
+      val doc    = view(buildViewModel(), failedSubmissions = Seq(total, partial))
+      val banner = doc.select(".govuk-notification-banner")
+
+      "use the plural heading" in {
+        banner.select(".govuk-notification-banner__heading").text() mustBe "Your submissions did not process correctly"
+      }
+
+      "list both in one banner" in {
+        banner.size() mustBe 1
+        banner.select("li").eachText().asScala mustBe Seq(
+          "Submission STT-100000001: 12 of 12 transfers need submitting again",
+          "Submission STT-123456789: 15 of 30 transfers need submitting again"
+        )
+      }
+
+      "link the total failure to its Total Failure page and the partial failure to its submission details" in {
+        banner.select("li a.govuk-notification-banner__link").eachAttr("href").asScala mustBe Seq(
+          routes.SubmissionProcessingErrorController.onPageLoad("STT-100000001").url,
+          routes.SubmissionDetailsController.onPageLoad("STT-123456789").url
+        )
+      }
+    }
+  }
+
   "when a draft is an SH03 submission that failed to process" - {
 
     def summary(id: String, paymentDueBy: Option[String] = None) = SubmissionSummary(

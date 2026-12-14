@@ -21,12 +21,14 @@ import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, Call, MessagesControllerComponents}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.bulk.routes as sh03SharedBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.SaveAndReturnButton.isReturn
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.agents.bulk.CompanyDetailsFormProvider
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.bulk.CompanyDetails
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{Mode, UserAnswers}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, Mode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.bulk.BulkCompanyDetailsPage
+import uk.gov.hmrc.securitiestransferchargefrontend.services.AnswerPersistenceService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.agents.bulk.CompanyDetailsView
 
 import javax.inject.{Inject, Named}
@@ -40,7 +42,8 @@ class CompanyDetailsController @Inject()(
                                         requireData: StcDataRequiredAction,
                                         formProvider: CompanyDetailsFormProvider,
                                         val controllerComponents: MessagesControllerComponents,
-                                        view: CompanyDetailsView
+                                        view: CompanyDetailsView,
+                                        answerPersistenceService: AnswerPersistenceService
                                     )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
   val form: Form[CompanyDetails] = formProvider()
@@ -69,7 +72,12 @@ class CompanyDetailsController @Inject()(
         value =>
           for {
             updatedAnswers <- Future.fromTry(request.userAnswers.set(BulkCompanyDetailsPage, value))
-            nextPage       <- navigator.nextPage(BulkCompanyDetailsPage, mode, updatedAnswers, isReturn(request))
+            nextPage       <-
+              // In check mode the file has already been uploaded and is not kept on Save and return,
+              // so warn the user first and let them come back here
+              if isReturn(request) && mode == CheckMode then
+                answerPersistenceService.save(updatedAnswers).map(_ => sh03SharedBulkRoutes.YourFileWillNotBeSavedController.onPageLoad())
+              else navigator.nextPage(BulkCompanyDetailsPage, mode, updatedAnswers, isReturn(request))
           } yield Redirect(nextPage)
       )
   }

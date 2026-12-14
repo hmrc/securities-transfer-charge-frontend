@@ -26,7 +26,7 @@
 
 @(viewModel: YourFileWillNotBeSavedViewModel)(implicit request: Request[_], messages: Messages)
 
-@layout(pageTitle = titleNoForm(messages("yourFileWillNotBeSaved.title"), Some(messages("sh03.section.name"))), backLinkUrl = Some(viewModel.continueCall.url)) {
+@layout(pageTitle = titleNoForm(messages("yourFileWillNotBeSaved.title"), Some(messages("sh03.section.name")))) {
 
     <h1 class="govuk-heading-l">@messages("yourFileWillNotBeSaved.heading")</h1>
 
