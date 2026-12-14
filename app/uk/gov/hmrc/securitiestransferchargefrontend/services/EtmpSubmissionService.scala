@@ -50,6 +50,8 @@ trait EtmpSubmissionService:
 
   def getSubmissionDataStf(userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief]): Option[(SingleTransferRequest, StfTransaction)]
   def getSubmissionDataSh03(userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief]): Option[(SingleTransferDeclaration, SingleTransferRequest)]
+  def getBulkSubmissionDataStf(rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief]): Seq[SingleTransferRequest]
+  def getBulkSubmissionDataSh03(rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief]): Option[(SingleTransferDeclaration, Seq[SingleTransferRequest])]
 
 class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmissionClient)(implicit ec: ExecutionContext) extends EtmpSubmissionService with Logging:
   override def submitSingleStf (subscriptionId: SubscriptionId, userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])
@@ -93,26 +95,22 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
   
   override def submitBulkStf(subscriptionId: SubscriptionId, rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])
                             (implicit hc: HeaderCarrier): Future[SubmissionCreateResponse] =
-    val agentReference = getAgentReference(userAnswers)
     unlessReliefUnknown(userAnswers) {
-      val requests = rows.map(r => RowTransforms.fromValidatedStcRowToStfRequest(r.parsedRow, affinityData, reliefs, agentReference))
+      val requests = getBulkSubmissionDataStf(rows, userAnswers, affinityData, reliefs)
       val etmpPayload = SubmissionBatchPayload.stfPayload(requests)
       submitBatchTransfer(subscriptionId, userAnswers, etmpPayload)
     }
 
   override def submitBulkSH03(subscriptionId: SubscriptionId, rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])
                              (implicit hc: HeaderCarrier): Future[SubmissionCreateResponse] = {
-    getCompanyDetails(userAnswers).map { companyDetails =>
-      val declaration = createDeclaration(userAnswers, BulkRoleAtPurchasingCompanyPage)
-      val agentReference = getAgentReference(userAnswers)
-      unlessReliefUnknown(userAnswers) {
-        val requests = rows.map(r => RowTransforms.fromValidatedStcRowToSh03Request(companyDetails)(r.parsedRow, affinityData, reliefs, agentReference))
+    unlessReliefUnknown(userAnswers) {
+      getBulkSubmissionDataSh03(rows, userAnswers, affinityData, reliefs).map { case (declaration, requests) =>
         val etmpPayload = SubmissionBatchPayload.sh03Payload(declaration, requests)
         submitBatchTransfer(subscriptionId, userAnswers, etmpPayload)
+      }.getOrElse {
+        logger.warn(s"Failed to submit bulks SH03 transaction ${userAnswers.submissionId} - could not get company details.")
+        submissionFailure
       }
-    }.getOrElse {
-      logger.warn(s"Failed to submit bulks SH03 transaction ${userAnswers.submissionId} - could not get company details.")
-      submissionFailure
     }
   }
 
@@ -165,7 +163,7 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
     val agentReference   = userAnswers.get(AgentReferencePage).flatMap(_.agentReference)
 
     if failures.isEmpty then
-      SubmissionCreateResponseSuccess(submissionId, utrn, chargeReferences, taxDue, paymentDueBy, agentReference)
+      SubmissionCreateResponseSuccess(submissionId, utrn, chargeReferences, taxDue, paymentDueBy, agentReference, successes)
     else
       SubmissionCreateResponsePartialFailure(submissionId, chargeReferences, failedRecords, taxDue, paymentDueBy, agentReference)
   }
@@ -232,5 +230,22 @@ class EtmpSubmissionServiceImpl @Inject() (etmpSubmissionsClient: EtmpSubmission
       val sh03Request = UserAnswersTransforms.toSh03Request(sh03SingleReq, affinityData, reliefs)
       val declaration = createDeclaration(userAnswers)
       (declaration, sh03Request)
+    }
+  }
+
+  def getBulkSubmissionDataStf(rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])
+    : Seq[SingleTransferRequest] = {
+    val agentReference = getAgentReference(userAnswers)
+    rows.map(r => RowTransforms.fromValidatedStcRowToStfRequest(r.parsedRow, affinityData, reliefs, agentReference))
+  }
+
+  def getBulkSubmissionDataSh03(rows: Seq[ValidatedStcRow], userAnswers: UserAnswers, affinityData: AffinityData, reliefs: Seq[Relief])
+    : Option[(SingleTransferDeclaration, Seq[SingleTransferRequest])] = {
+    getCompanyDetails(userAnswers).map { companyDetails =>
+      val agentReference = getAgentReference(userAnswers)
+      val sh03Requests =
+        rows.map(r => RowTransforms.fromValidatedStcRowToSh03Request(companyDetails)(r.parsedRow, affinityData, reliefs, agentReference))
+      val declaration = createDeclaration(userAnswers, BulkRoleAtPurchasingCompanyPage)
+      (declaration, sh03Requests)
     }
   }

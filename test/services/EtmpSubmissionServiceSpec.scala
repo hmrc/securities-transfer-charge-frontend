@@ -165,6 +165,15 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
         }
       }
 
+    "keep every successful charge ETMP returns on the success response" in {
+      val charges = successfulChargesGen.sample.get
+      val service = new EtmpSubmissionServiceImpl(FakeEtmpSubmissionClient(StcTransactionCreateProcessed(StcTransactionCreateProcessedBody(charges))))
+      whenReady(service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs)) {
+        case success: SubmissionCreateResponseSuccess => success.charges mustBe charges
+        case other                                    => fail(s"Expected a success, got $other")
+      }
+    }
+
     "return partial success if ETMP returns a mix of successful and unsuccessful responses" in {
       val resp = mixedChargesResponseGen.sample.get
       val fakeClient = FakeEtmpSubmissionClient(resp)
@@ -331,6 +340,16 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
         .set(RoleAtPurchasingCompanyPage, RoleAtPurchasingCompany("director", None)).success.value
 
       declarationSentFor(answers).role1 mustBe None
+    }
+
+    "send ETMP the declaration and requests that getBulkSubmissionDataSh03 returns for the audit" in {
+      val client = new CapturingEtmpSubmissionClient(successfulChargesResponseGen.sample.get)
+      val service = new EtmpSubmissionServiceImpl(client)
+      val reliefs = Seq(Relief("Group relief", 100))
+      service.submitBulkSH03(subscriptionId, Seq(Fixtures.testValidatedStcRow), bulkAnswers, affinityData, reliefs).futureValue
+
+      service.getBulkSubmissionDataSh03(Seq(Fixtures.testValidatedStcRow), bulkAnswers, affinityData, reliefs) mustBe
+        Some(client.payload.value.declaration -> client.payload.value.transfers)
     }
   }
 

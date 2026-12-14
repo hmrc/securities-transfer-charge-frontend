@@ -17,7 +17,7 @@
 package uk.gov.hmrc.securitiestransferchargefrontend.services
 
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
-import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.RowToFailureMap
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{RowToFailureMap, StcChargeSuccess}
 
 import java.time.LocalDate
 
@@ -56,7 +56,8 @@ final case class SubmissionCreateResponseSuccess(
   chargeReferences: Seq[ChargeReference],
   taxDue: BigDecimal,
   paymentDueBy: LocalDate,
-  agentReference: Option[String]) extends SubmissionCreateResponse
+  agentReference: Option[String],
+  charges: Seq[StcChargeSuccess] = Seq.empty) extends SubmissionCreateResponse
 
 final case class SubmissionCreateResponsePartialFailure(
   submissionId: SubmissionId,

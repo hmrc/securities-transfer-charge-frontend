@@ -19,8 +19,6 @@ package uk.gov.hmrc.securitiestransferchargefrontend.models.audit
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.HowToNotifyAboutShareBuyback
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.*
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.HowToNotifyAboutShareBuybackPage
-import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
 
 import java.time.format.DateTimeFormatter
 
@@ -32,27 +30,27 @@ object SH03PostSubmissionAuditModelBuilder {
     declaration: SingleTransferDeclaration,
     agentDetails: Option[SingleTransferAgentDetails],
     sh03Requests: Seq[SingleTransferRequest],
-    etmpResponses: Seq[SubmissionCreateResponseSuccess],
+    charges: Seq[StcChargeSuccess],
+    transferMethod: HowToNotifyAboutShareBuyback,
     request: StcDataRequest[_],
-    totalBatches: Int = 1,
-    totalTransfers: Int = 1,
-    currentBatch: Int = 1,
-    batchStartIndex: Int = 0,
-    versionNumber: Int = 0
+    totalBatches: Int,
+    totalTransfers: Int,
+    currentBatch: Int,
+    batchStartIndex: Int
   ): SH03PostSubmissionAuditModel = {
-    
-    val transfers = sh03Requests.zip(etmpResponses).zipWithIndex.map { case ((sh03Request, etmpResponse), index) =>
-      buildTransfer(
-        transferNumber = batchStartIndex + index + 1,
-        sh03Request = sh03Request,
-        etmpResponse = etmpResponse
+
+    val chargesByRecordId = charges.groupBy(_.recordId)
+
+    val auditTransfers = sh03Requests.zipWithIndex.map { case (sh03Request, index) =>
+      val transferNumber = batchStartIndex + index + 1
+
+      SH03Transfer(
+        transferNumber = transferNumber,
+        transactionDetails = buildTransactionDetails(sh03Request),
+        mainBuyerDetails = buildMainBuyerDetails(sh03Request),
+        transferCharges = buildTransferCharges(transferNumber, chargesByRecordId.getOrElse(sh03Request.recordId, Seq.empty))
       )
     }
-
-    val transferMethod = request.userAnswers
-      .get(HowToNotifyAboutShareBuybackPage)
-      .map(_.toString)
-      .getOrElse("")
 
     val auditDetail = SH03PostSubmissionAuditDetail(
       declarantRole1 = declaration.role1.map(_.toString).getOrElse(""),
@@ -68,36 +66,18 @@ object SH03PostSubmissionAuditModelBuilder {
       affinityGroup = request.request.affinityGroup.toString,
       selfDeclarationAgent = declaration.selfDeclarationAgent.getOrElse(false),
       isCorrectInfo = declaration.isCorrectInfo,
-      transferMethod = transferMethod,
+      transferMethod = transferMethod.toString,
       subscriptionId = request.request.subscriptionId.value,
       submissionId = request.userAnswers.submissionId.value,
       credentialId = request.request.credentialId.value,
       totalBatches = totalBatches,
       totalTransfers = totalTransfers,
       currentBatch = currentBatch,
-      versionNumber = versionNumber,
-      transfers = transfers
+      versionNumber = 0,
+      transfers = auditTransfers
     )
 
     SH03PostSubmissionAuditModel(auditDetail = auditDetail)
-  }
-
-  private def buildTransfer(
-    transferNumber: Int,
-    sh03Request: SingleTransferRequest,
-    etmpResponse: SubmissionCreateResponseSuccess
-  ): SH03Transfer = {
-    
-    val transactionDetails = buildTransactionDetails(sh03Request)
-    val mainBuyerDetails = buildMainBuyerDetails(sh03Request)
-    val transferCharges = buildTransferCharges(transferNumber, etmpResponse)
-
-    SH03Transfer(
-      transferNumber = transferNumber,
-      transactionDetails = transactionDetails,
-      mainBuyerDetails = mainBuyerDetails,
-      transferCharges = Seq(transferCharges)
-    )
   }
 
   private def buildTransactionDetails(sh03Request: SingleTransferRequest): SH03TransactionDetails = {
@@ -141,19 +121,17 @@ object SH03PostSubmissionAuditModelBuilder {
     )
   }
 
-  private def buildTransferCharges(
-    transferNumber: Int,
-    etmpResponse: SubmissionCreateResponseSuccess
-  ): SH03TransferCharge = {
-    SH03TransferCharge(
-      transferNumber = transferNumber,
-      uniqueTransferReferenceNumber = etmpResponse.utrn,
-      chargeAmount = etmpResponse.taxDue,
-      chargeTypeDescription = "STT",
-      chargeReference = etmpResponse.chargeReferences.headOption.getOrElse(""),
-      chargeDueDate = etmpResponse.paymentDueBy.format(dateFormatter)
-    )
-  }
+  private def buildTransferCharges(transferNumber: Int, charges: Seq[StcChargeSuccess]): Seq[SH03TransferCharge] =
+    charges.map { charge =>
+      SH03TransferCharge(
+        transferNumber = transferNumber,
+        uniqueTransferReferenceNumber = charge.utrn,
+        chargeAmount = charge.chargeAmount,
+        chargeTypeDescription = charge.chargeTypeDescription,
+        chargeReference = charge.chargeReference,
+        chargeDueDate = charge.chargeDueDate
+      )
+    }
 
   private def getTaxRateValue(taxRate: BuyerTaxRate): Int = {
     taxRate match {

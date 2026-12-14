@@ -66,7 +66,7 @@ final case class StcTransactionCreateBusinessErrorBody(
 
 object StcTransactionCreateResponse:
 
-  given Reads[StcChargeSuccess] = Json.reads[StcChargeSuccess]
+  given OFormat[StcChargeSuccess] = Json.format[StcChargeSuccess]
   given Reads[StcChargeFailure] = Json.reads[StcChargeFailure]
 
   given Reads[StcCharge] = Reads { json =>

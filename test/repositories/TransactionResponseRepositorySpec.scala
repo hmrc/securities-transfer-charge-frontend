@@ -20,9 +20,10 @@ import base.SpecBase
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.BeforeAndAfterEach
 import play.api.Application
+import play.api.libs.json.Json
 import play.api.test.Helpers.{await, defaultAwaitTimeout}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
-import uk.gov.hmrc.securitiestransferchargefrontend.repositories.TransactionResponseRepositoryImpl
+import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{TransactionResponseData, TransactionResponseRepositoryImpl}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
 
 import java.time.LocalDate
@@ -111,6 +112,14 @@ class TransactionResponseRepositorySpec extends SpecBase with BeforeAndAfterEach
       }
 
       exception.getMessage must include("No transaction response found")
+    }
+
+    "must read a response stored before the ETMP charges were kept, with no charges" in {
+      val submissionId = SubmissionId("STC-123456789")
+      val responseSuccess = createResponseSuccess()(submissionId)
+      val storedBefore = Json.toJsObject(responseSuccess)(TransactionResponseData.submissionCreateResponseSuccessFormat) - "charges"
+
+      storedBefore.as[SubmissionCreateResponseSuccess](TransactionResponseData.submissionCreateResponseSuccessFormat) mustEqual responseSuccess
     }
   }
 }

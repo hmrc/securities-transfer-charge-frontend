@@ -25,6 +25,8 @@ import uk.gov.hmrc.mongo.play.json.formats.MongoJavatimeFormats
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId.{submissionIdReads, submissionIdWrites}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.StcChargeSuccess
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.StcTransactionCreateResponse.given OFormat[StcChargeSuccess]
 import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
 
 import java.time.{Clock, Instant}

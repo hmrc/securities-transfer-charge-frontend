@@ -23,10 +23,10 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{CredentialId, GroupIdentifier, SubmissionId, SubscriptionId, TransferType, UserId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType.STF
 import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers
-import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.STFPostSubmissionAuditModelBuilder
+import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.{STFPostSubmissionAuditModelBuilder, TransferCharges}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.nrs.IdentityData
+import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.HowToNotifyAboutSecuritiesTransfer
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission._
-import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
 
 import java.time.LocalDate
 
@@ -143,33 +143,9 @@ class STFPostSubmissionAuditModelBuilderSpec extends SpecBase {
     agentDetails = testAgentDetails
   )
 
-  val testStfTransaction = StfTransaction(
-    agentReference = None,
-    confirmedAddress = None,
-    nameOfBuyer = Some("John Doe"),
-    buyerAddress = None,
-    nameOfSeller = "Seller Co",
-    sellerAddress = null,
-    connectedPersons = false,
-    applyingForRelief = true,
-    whatReliefAreYouApplyingFor = Some("Group relief"),
-    securitiesTarget = null,
-    chargingPoint = LocalDate.of(2024, 1, 1),
-    taxRate = null,
-    purchasingShares = true,
-    detailsOfThisTransfer = None,
-    otherSecuritiesType = None,
-    amountPaidForSecurities = Some(BigDecimal(7500)),
-    totalMarketValue = Some(BigDecimal(5000))
-  )
-
-  val testEtmpResponse = SubmissionCreateResponseSuccess(
-    submissionId = testSubmissionId,
-    utrn = "UTRN123",
-    chargeReferences = Seq("CHG123"),
-    taxDue = BigDecimal(1000.50),
-    paymentDueBy = LocalDate.of(2024, 12, 31),
-    agentReference = None
+  val testCharges = Seq(
+    StcChargeSuccess(1, "UTRN123", "Stamp Taxes on Transfers", "CHG123", "STT", BigDecimal(1000.50), "2024-12-31"),
+    StcChargeSuccess(2, "UTRN124", "Stamp Taxes on Transfers", "CHG124", "STT", BigDecimal(200), "2024-12-31")
   )
 
   val testAuthorisedRequest = StcAuthorisedRequest(
@@ -195,17 +171,14 @@ class STFPostSubmissionAuditModelBuilderSpec extends SpecBase {
     "must build audit model for single transfer" in {
       val result = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         agentDetails = testAgentDetails,
-        stfRequests = Seq(testSTFRequest),
-        etmpResponses = Seq(testEtmpResponse),
-        stfTransaction = testStfTransaction,
+        transfers = Seq(testSTFRequest -> true),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutSecuritiesTransfer.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1,
-        chargeType = "STC",
-        chargeTypeDescription = "tax"
+        batchStartIndex = 0
       )
 
       result.auditDetail.subscriptionId mustBe testSubscriptionId.value
@@ -214,41 +187,48 @@ class STFPostSubmissionAuditModelBuilderSpec extends SpecBase {
       result.auditDetail.totalBatches mustBe 1
       result.auditDetail.totalTransfers mustBe 1
       result.auditDetail.currentBatch mustBe 1
+      result.auditDetail.transferMethod mustBe "oneAtATime"
+      result.auditDetail.versionNumber mustBe 0
       result.auditDetail.transfers.length mustBe 1
+      result.auditDetail.transfers.head.transferCharges mustBe Seq(
+        TransferCharges(1, "UTRN123", BigDecimal(1000.50), "STT", "Stamp Taxes on Transfers", "CHG123", "2024-12-31")
+      )
     }
 
     "must build audit model for multiple transfers" in {
       val result = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         agentDetails = testAgentDetails,
-        stfRequests = Seq(testSTFRequest, testSTFRequest.copy(recordId = 2)),
-        etmpResponses = Seq(testEtmpResponse, testEtmpResponse.copy(utrn = "UTRN124")),
-        stfTransaction = testStfTransaction,
+        transfers = Seq(testSTFRequest, testSTFRequest.copy(recordId = 2)).map(_ -> true),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutSecuritiesTransfer.MoreThanOneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 2,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
+      result.auditDetail.transferMethod mustBe "moreThanOneAtATime"
       result.auditDetail.totalTransfers mustBe 2
       result.auditDetail.transfers.length mustBe 2
       result.auditDetail.transfers.head.transferNumber mustBe 1
       result.auditDetail.transfers(1).transferNumber mustBe 2
+      result.auditDetail.transfers(1).transferCharges mustBe Seq(
+        TransferCharges(2, "UTRN124", BigDecimal(200), "STT", "Stamp Taxes on Transfers", "CHG124", "2024-12-31")
+      )
     }
 
     "must build audit model without agent details" in {
       val result = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         agentDetails = None,
-        stfRequests = Seq(testSTFRequest),
-        etmpResponses = Seq(testEtmpResponse),
-        stfTransaction = testStfTransaction,
+        transfers = Seq(testSTFRequest -> true),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutSecuritiesTransfer.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.reference mustBe ""
@@ -257,15 +237,14 @@ class STFPostSubmissionAuditModelBuilderSpec extends SpecBase {
     "must correctly map tax rate from HalfPercent to BigDecimal" in {
       val result = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         agentDetails = None,
-        stfRequests = Seq(testSTFRequest),
-        etmpResponses = Seq(testEtmpResponse),
-        stfTransaction = testStfTransaction,
+        transfers = Seq(testSTFRequest -> true),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutSecuritiesTransfer.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.transfers.head.transferDetails.taxRate mustBe BigDecimal(0.5)
@@ -277,15 +256,14 @@ class STFPostSubmissionAuditModelBuilderSpec extends SpecBase {
 
       val result = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         agentDetails = None,
-        stfRequests = Seq(requestWithHigherRate),
-        etmpResponses = Seq(testEtmpResponse),
-        stfTransaction = testStfTransaction,
+        transfers = Seq(requestWithHigherRate -> true),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutSecuritiesTransfer.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.transfers.head.transferDetails.taxRate mustBe BigDecimal(1.5)
@@ -294,15 +272,14 @@ class STFPostSubmissionAuditModelBuilderSpec extends SpecBase {
     "must handle seller in UK correctly" in {
       val result = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         agentDetails = None,
-        stfRequests = Seq(testSTFRequest),
-        etmpResponses = Seq(testEtmpResponse),
-        stfTransaction = testStfTransaction,
+        transfers = Seq(testSTFRequest -> true),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutSecuritiesTransfer.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.transfers.head.mainSellerDetails.sellerInUk mustBe true
@@ -315,33 +292,48 @@ class STFPostSubmissionAuditModelBuilderSpec extends SpecBase {
 
       val result = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         agentDetails = None,
-        stfRequests = Seq(requestWithNonUkSeller),
-        etmpResponses = Seq(testEtmpResponse),
-        stfTransaction = testStfTransaction,
+        transfers = Seq(requestWithNonUkSeller -> true),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutSecuritiesTransfer.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditDetail.transfers.head.mainSellerDetails.sellerInUk mustBe false
       result.auditDetail.transfers.head.mainSellerDetails.sellerCountry mustBe "FR"
     }
 
+    "must report the type of security, not the type of shares, when the buyer is not purchasing shares" in {
+      val result = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
+        agentDetails = None,
+        transfers = Seq(testSTFRequest -> false),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutSecuritiesTransfer.OneAtATime,
+        request = testDataRequest,
+        totalBatches = 1,
+        totalTransfers = 1,
+        currentBatch = 1,
+        batchStartIndex = 0
+      )
+
+      val details = result.auditDetail.transfers.head.transferDetails
+      (details.buyerPurchasingShares, details.typeOfSecurity, details.typeOfShares) mustBe (false, "Ordinary", "")
+    }
+
     "must handle batch processing with correct transfer numbers" in {
       val result = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         agentDetails = None,
-        stfRequests = Seq(testSTFRequest, testSTFRequest.copy(recordId = 2)),
-        etmpResponses = Seq(testEtmpResponse, testEtmpResponse.copy(utrn = "UTRN124")),
-        stfTransaction = testStfTransaction,
+        transfers = Seq(testSTFRequest, testSTFRequest.copy(recordId = 2)).map(_ -> true),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutSecuritiesTransfer.MoreThanOneAtATime,
         request = testDataRequest,
         totalBatches = 3,
         totalTransfers = 250,
         currentBatch = 2,
-        batchStartIndex = 100,
-        versionNumber = 1
+        batchStartIndex = 100
       )
 
       result.auditDetail.totalBatches mustBe 3
@@ -354,15 +346,14 @@ class STFPostSubmissionAuditModelBuilderSpec extends SpecBase {
     "must have correct auditType" in {
       val result = STFPostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         agentDetails = None,
-        stfRequests = Seq(testSTFRequest),
-        etmpResponses = Seq(testEtmpResponse),
-        stfTransaction = testStfTransaction,
+        transfers = Seq(testSTFRequest -> true),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutSecuritiesTransfer.OneAtATime,
         request = testDataRequest,
         totalBatches = 1,
         totalTransfers = 1,
         currentBatch = 1,
-        batchStartIndex = 0,
-        versionNumber = 1
+        batchStartIndex = 0
       )
 
       result.auditType mustBe "StockTransferFormSubmission"
