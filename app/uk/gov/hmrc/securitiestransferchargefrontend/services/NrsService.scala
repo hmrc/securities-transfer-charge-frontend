@@ -68,7 +68,7 @@ class NrsServiceImpl @Inject()(
 
     val nrsRequest = NrsSingleSubmissionRequest(
       payload = encodedPayload,
-      metadata = createMetadata(checksum, config.nrsNotableEventSingleSubmission, request, hc, utrn)
+      metadata = createMetadata(checksum, config.nrsNotableEventSingleSubmission, request, hc)
     )
 
     nrsClient.postSinglePayload(nrsRequest)
@@ -89,7 +89,7 @@ class NrsServiceImpl @Inject()(
       case Some(attachment) =>
         val nrsRequest = NrsBulkSubmissionRequest(
           payload = encodedPayload,
-          metadata = createMetadata(checksum, config.nrsNotableEventBulkSubmission, request, hc, utrn)
+          metadata = createMetadata(checksum, config.nrsNotableEventBulkSubmission, request, hc)
             .copy(attachmentIds = Some(Seq(attachment.attachmentId))),
           attachments = attachment
         )
@@ -106,8 +106,7 @@ class NrsServiceImpl @Inject()(
     checksum    : String,
     notableEvent: String,
     request     : StcDataRequest[?],
-    hc          : HeaderCarrier,
-    utrn        : String
+    hc          : HeaderCarrier
   ) = {
     NrsMetadata(
       businessId              = config.nrsBusinessId,
@@ -118,7 +117,7 @@ class NrsServiceImpl @Inject()(
       identityData            = request.request.identityData,
       userAuthToken           = authToken(hc),
       headerData              = request.headers.toSimpleMap,
-      searchKeys              = searchKeys(request, utrn)
+      searchKeys              = searchKeys(request)
     )
   }
 
@@ -128,11 +127,10 @@ class NrsServiceImpl @Inject()(
     case IndividualUniqueIdentifier(nino)        => NrsSearchKeys.Nino -> nino
   }
 
-  private[services] def searchKeys(request: StcDataRequest[?], utrn: String): Map[String, String] = {
+  private[services] def searchKeys(request: StcDataRequest[?]): Map[String, String] = {
     val pairs = ListBuffer.empty[(String, String)]
     pairs.addOne(NrsSearchKeys.SubscriptionId -> request.request.subscriptionId.value)
-    pairs.addOne(NrsSearchKeys.SubmissionId   -> request.userAnswers.submissionId.value)
-    pairs.addOne(NrsSearchKeys.Utrn           -> utrn)
+    pairs.addOne(NrsSearchKeys.InternalId     -> request.request.internalId)
 
     taxIdentifier
       .lift(request.request.uniqueIdentifier)
@@ -165,5 +163,4 @@ object NrsSearchKeys:
   val Nino            = "NINO"
   val Utr             = "UTR"
   val Arn             = "ARN"
-  val SubmissionId    = "submissionID"
-  val Utrn            = "transferRef"
+  val InternalId      = "internalId"
