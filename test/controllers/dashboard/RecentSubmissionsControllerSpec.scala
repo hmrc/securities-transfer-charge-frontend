@@ -25,8 +25,11 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.domain.SubmissionId
+import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.{SubmissionStatus, SubmissionSummary}
-import uk.gov.hmrc.securitiestransferchargefrontend.services.DashboardService
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.FailedSubmission
+import uk.gov.hmrc.securitiestransferchargefrontend.services.{BulkStatusService, DashboardService}
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.RecentSubmissionsView
 
 import java.time.LocalDate
@@ -37,16 +40,22 @@ class RecentSubmissionsControllerSpec extends SpecBase with MockitoSugar {
   lazy val recentSubmissionsRoute: String = dashboardRoutes.RecentSubmissionsController.onPageLoad().url
 
   val mockDashboardService: DashboardService = mock[DashboardService]
+  val mockBulkStatusService: BulkStatusService = mock[BulkStatusService]
 
   "RecentSubmissions Controller" - {
 
-    "must return OK and the empty submissions view when there are no recent submissions" in {
+    "must return OK and the empty submissions view when there are no recent or failed submissions" in {
 
       when(mockDashboardService.getRecent(any(), any(), any())(any[HeaderCarrier]))
         .thenReturn(Future.successful(Seq.empty))
+      when(mockBulkStatusService.getFailedSubmissions(any()))
+        .thenReturn(Future.successful(Seq.empty))
 
       val application = applicationBuilder(userAnswers = Some(emptyUserAnswers))
-        .overrides(inject.bind[DashboardService].toInstance(mockDashboardService))
+        .overrides(
+          inject.bind[DashboardService].toInstance(mockDashboardService),
+          inject.bind[BulkStatusService].toInstance(mockBulkStatusService)
+        )
         .build()
 
       running(application) {
@@ -69,9 +78,38 @@ class RecentSubmissionsControllerSpec extends SpecBase with MockitoSugar {
 
       when(mockDashboardService.getRecent(any(), any(), any())(any[HeaderCarrier]))
         .thenReturn(Future.successful(recentSummaries))
+      when(mockBulkStatusService.getFailedSubmissions(any()))
+        .thenReturn(Future.successful(Seq.empty))
 
       val application = applicationBuilder(userAnswers = Some(emptyUserAnswers))
-        .overrides(inject.bind[DashboardService].toInstance(mockDashboardService))
+        .overrides(
+          inject.bind[DashboardService].toInstance(mockDashboardService),
+          inject.bind[BulkStatusService].toInstance(mockBulkStatusService)
+        )
+        .build()
+
+      running(application) {
+        val request = FakeRequest(GET, recentSubmissionsRoute)
+
+        val result = route(application, request).value
+
+        status(result) mustEqual SEE_OTHER
+        redirectLocation(result).value mustEqual dashboardRoutes.SubmissionsController.onPageLoad().url
+      }
+    }
+
+    "must redirect to the Submissions page when there are no recent submissions but failed submissions exist" in {
+
+      when(mockDashboardService.getRecent(any(), any(), any())(any[HeaderCarrier]))
+        .thenReturn(Future.successful(Seq.empty))
+      when(mockBulkStatusService.getFailedSubmissions(any()))
+        .thenReturn(Future.successful(Seq(FailedSubmission(SubmissionId("STT-100000001"), JourneyType.STF, failedTransfers = 5, totalTransfers = 5))))
+
+      val application = applicationBuilder(userAnswers = Some(emptyUserAnswers))
+        .overrides(
+          inject.bind[DashboardService].toInstance(mockDashboardService),
+          inject.bind[BulkStatusService].toInstance(mockBulkStatusService)
+        )
         .build()
 
       running(application) {
