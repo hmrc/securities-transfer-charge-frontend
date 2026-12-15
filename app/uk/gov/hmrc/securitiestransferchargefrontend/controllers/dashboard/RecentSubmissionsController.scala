@@ -21,7 +21,7 @@ import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.StcAuthEnrolledAction
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, UserId}
-import uk.gov.hmrc.securitiestransferchargefrontend.services.DashboardService
+import uk.gov.hmrc.securitiestransferchargefrontend.services.{BulkStatusService, DashboardService}
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.RecentSubmissionsView
 
 import javax.inject.{Inject, Named}
@@ -32,15 +32,18 @@ class RecentSubmissionsController @Inject()(
                                              @Named("any") stcAuthEnrolled: StcAuthEnrolledAction,
                                              val controllerComponents: MessagesControllerComponents,
                                              dashboardService: DashboardService,
+                                             bulkStatusService: BulkStatusService,
                                              view: RecentSubmissionsView
                                            )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
   def onPageLoad(): Action[AnyContent] = stcAuthEnrolled.async { implicit request =>
-    dashboardService.getRecent(
-      UserId(request.internalId),
-      GroupIdentifier(request.groupIdentifier),
-      request.subscriptionId).map { recent =>
-      if (recent.isEmpty) {
+    val groupId = GroupIdentifier(request.groupIdentifier)
+
+    for {
+      recent            <- dashboardService.getRecent(UserId(request.internalId), groupId, request.subscriptionId)
+      failedSubmissions <- bulkStatusService.getFailedSubmissions(groupId)
+    } yield {
+      if (recent.isEmpty && failedSubmissions.isEmpty) {
         Ok(view(request.isIndividual))
       } else {
         Redirect(routes.SubmissionsController.onPageLoad())

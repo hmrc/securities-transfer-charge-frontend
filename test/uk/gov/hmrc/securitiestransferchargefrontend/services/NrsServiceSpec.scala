@@ -49,16 +49,16 @@ class NrsServiceSpec extends SpecBase with BeforeAndAfterEach with MockitoSugar 
       val authReq = mock[StcAuthorisedRequest[?]]
       when(request.request).thenReturn(authReq)
       when(authReq.subscriptionId).thenReturn(subscriptionId)
+      when(authReq.internalId).thenReturn(userId)
 
       val answers = mock[UserAnswers]
       when(request.userAnswers).thenReturn(answers)
       when(answers.submissionId).thenReturn(submissionId)
 
 
-      val keys = service.searchKeys(request, testUtrn)
-      keys(NrsSearchKeys.SubmissionId) mustBe submissionId.value
+      val keys = service.searchKeys(request)
       keys(NrsSearchKeys.SubscriptionId) mustBe subscriptionId.value
-      keys(NrsSearchKeys.Utrn) mustBe testUtrn
+      keys(NrsSearchKeys.InternalId) mustBe userId
     }
 
     "should successfully pull out individual tax search keys" in {
@@ -68,6 +68,7 @@ class NrsServiceSpec extends SpecBase with BeforeAndAfterEach with MockitoSugar 
       val authReq = mock[StcAuthorisedRequest[?]]
       when(request.request).thenReturn(authReq)
       when(authReq.subscriptionId).thenReturn(subscriptionId)
+      when(authReq.internalId).thenReturn(userId)
 
       val answers = mock[UserAnswers]
       when(request.userAnswers).thenReturn(answers)
@@ -75,10 +76,9 @@ class NrsServiceSpec extends SpecBase with BeforeAndAfterEach with MockitoSugar 
 
       when(authReq.uniqueIdentifier).thenReturn(IndividualUniqueIdentifier(Fixtures.testNino))
 
-      val keys = service.searchKeys(request, testUtrn)
-      keys(NrsSearchKeys.SubmissionId) mustBe submissionId.value
+      val keys = service.searchKeys(request)
       keys(NrsSearchKeys.SubscriptionId) mustBe subscriptionId.value
-      keys(NrsSearchKeys.Utrn) mustBe testUtrn
+      keys(NrsSearchKeys.InternalId) mustBe userId
       keys(NrsSearchKeys.Nino) mustBe Fixtures.testNino
     }
     "should successfully pull out org tax search keys" in {
@@ -88,6 +88,7 @@ class NrsServiceSpec extends SpecBase with BeforeAndAfterEach with MockitoSugar 
       val authReq = mock[StcAuthorisedRequest[?]]
       when(request.request).thenReturn(authReq)
       when(authReq.subscriptionId).thenReturn(subscriptionId)
+      when(authReq.internalId).thenReturn(userId)
 
       val answers = mock[UserAnswers]
       when(request.userAnswers).thenReturn(answers)
@@ -95,10 +96,9 @@ class NrsServiceSpec extends SpecBase with BeforeAndAfterEach with MockitoSugar 
 
       when(authReq.uniqueIdentifier).thenReturn(OrganisationUniqueIdentifier(Some(Fixtures.testUtr)))
 
-      val keys = service.searchKeys(request, testUtrn)
-      keys(NrsSearchKeys.SubmissionId) mustBe submissionId.value
+      val keys = service.searchKeys(request)
       keys(NrsSearchKeys.SubscriptionId) mustBe subscriptionId.value
-      keys(NrsSearchKeys.Utrn) mustBe testUtrn
+      keys(NrsSearchKeys.InternalId) mustBe userId
       keys(NrsSearchKeys.Utr) mustBe Fixtures.testUtr
     }
     "should successfully pull out agent tax search keys" in {
@@ -108,16 +108,16 @@ class NrsServiceSpec extends SpecBase with BeforeAndAfterEach with MockitoSugar 
       val authReq = mock[StcAuthorisedRequest[?]]
       when(request.request).thenReturn(authReq)
       when(authReq.subscriptionId).thenReturn(subscriptionId)
+      when(authReq.internalId).thenReturn(userId)
 
       val answers = mock[UserAnswers]
       when(request.userAnswers).thenReturn(answers)
       when(answers.submissionId).thenReturn(submissionId)
       when(authReq.uniqueIdentifier).thenReturn(AgentUniqueIdentifier(Some(Fixtures.testArn)))
 
-      val keys = service.searchKeys(request, testUtrn)
-      keys(NrsSearchKeys.SubmissionId) mustBe submissionId.value
+      val keys = service.searchKeys(request)
       keys(NrsSearchKeys.SubscriptionId) mustBe subscriptionId.value
-      keys(NrsSearchKeys.Utrn) mustBe testUtrn
+      keys(NrsSearchKeys.InternalId) mustBe userId
       keys(NrsSearchKeys.Arn) mustBe Fixtures.testArn
     }
 
@@ -131,6 +131,7 @@ class NrsServiceSpec extends SpecBase with BeforeAndAfterEach with MockitoSugar 
       when(request.request).thenReturn(authReq)
       when(request.headers).thenReturn(Headers())
       when(authReq.subscriptionId).thenReturn(subscriptionId)
+      when(authReq.internalId).thenReturn(userId)
       when(authReq.identityData).thenReturn(mockIdentityData)
       when(authReq.uniqueIdentifier).thenReturn(AgentUniqueIdentifier(None))
 
@@ -148,8 +149,7 @@ class NrsServiceSpec extends SpecBase with BeforeAndAfterEach with MockitoSugar 
         checksum = checksum,
         notableEvent = notableEvent,
         request = request,
-        hc = hc,
-        utrn = testUtrn
+        hc = hc
       )
 
       val after = Instant.now()
@@ -162,8 +162,7 @@ class NrsServiceSpec extends SpecBase with BeforeAndAfterEach with MockitoSugar 
 
       metadata.searchKeys mustBe Map(
         NrsSearchKeys.SubscriptionId -> subscriptionId.value,
-        NrsSearchKeys.SubmissionId -> submissionId.value,
-        NrsSearchKeys.Utrn -> testUtrn
+        NrsSearchKeys.InternalId -> userId
       )
 
       val timestamp = Instant.parse(metadata.userSubmissionTimestamp)
