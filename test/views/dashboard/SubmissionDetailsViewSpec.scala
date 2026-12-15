@@ -350,6 +350,10 @@ class SubmissionDetailsViewSpec extends ViewBaseSpec {
       )
     }
 
+    "must let a long file name wrap inside the banner" in {
+      bannerElement.select(".govuk-body").first().hasClass("govuk-!-text-break-word") mustBe true
+    }
+
     "must link 'create a new submission' to the How many transfers route" in {
       val link = bannerElement.select("a.govuk-notification-banner__link")
       link.text() mustBe "create a new submission"

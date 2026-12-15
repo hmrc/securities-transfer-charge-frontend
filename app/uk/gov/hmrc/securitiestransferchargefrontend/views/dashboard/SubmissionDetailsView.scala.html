@@ -35,7 +35,7 @@
 @(viewModel: SubmissionDetailsViewModel, partialFailure: Option[PartialFailureBannerViewModel] = None)(implicit request: Request[_], messages: Messages)
 
 @partialFailureBanner(banner: PartialFailureBannerViewModel) = {
-    <p class="govuk-body">@banner.summary</p>
+    <p class="govuk-body govuk-!-text-break-word">@banner.summary</p>
     <p class="govuk-body">@banner.affectedRows</p>
     <p class="govuk-body">@messages("submissionDetails.partialFailure.newSubmission.before") <a class="govuk-notification-banner__link" href="@banner.newSubmission.url">@messages("submissionDetails.partialFailure.newSubmission.link")</a> @messages("submissionDetails.partialFailure.newSubmission.after")</p>
     <p class="govuk-body">@banner.disappears</p>
