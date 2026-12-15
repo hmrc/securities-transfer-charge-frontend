@@ -27,6 +27,11 @@ class JourneyStatusSpec extends AnyFreeSpec with Matchers with ScalaCheckPropert
 
   "JourneyStatus" - {
 
+    "must only allow Start, Continue, SubmitSuccess and SubmitFailure" in {
+      JourneyStatus.values.map(_.toString) mustBe Seq("Start", "Continue", "SubmitSuccess", "SubmitFailure")
+      JsString("Submit").validate[JourneyStatus] mustBe JsError("error.invalid")
+    }
+
     JourneyStatus.values.foreach { journeyStatus =>
 
       s"must serialise and deserialize correctly for [$journeyStatus]" in {

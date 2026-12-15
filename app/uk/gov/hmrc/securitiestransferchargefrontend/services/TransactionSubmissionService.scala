@@ -145,7 +145,7 @@ final class TransactionSubmissionServiceImpl @Inject()(
       _ = response.fold(
         onSuccess        = handleBulkSuccess(transferType, affinityData, rows, reliefs.getOrElse(Seq.empty)),
         onPartialFailure = pf => handleBulkPartialFailure(pf, Some(fileName), rows.size),
-        onFailure        = handleBulkFailure(submissionId, Some(fileName), rows.size)
+        onFailure        = handleBulkFailure(transferType, submissionId, Some(fileName), rows.size)
       )
       _ <- if (response.hasAcceptedTransfers) storeUploadedFileChecksum(group) else Future.unit
     } yield response.isSuccessful
@@ -284,15 +284,22 @@ final class TransactionSubmissionServiceImpl @Inject()(
     } yield ()
   }
 
-  private def handleBulkFailure(submissionId: SubmissionId, fileName: Option[String], numberOfRows: Int)
+  private def handleBulkFailure(transferType: TransferType, submissionId: SubmissionId, fileName: Option[String], numberOfRows: Int)
                                (using req: StcDataRequest[?], hc: HeaderCarrier): Future[Unit] = {
     val journeyType = req.userAnswers.journeyType
     logger.warn(s"Submission failure for ${journeyType.value} bulk submission ${submissionId}")
+    auditBulkSubmissionFailure(transferType, submissionId)
     val group = GroupIdentifier(req.request.groupIdentifier)
     for {
       _ <- bulkStatusService.markAsFailed(group, submissionId, journeyType, fileName, numberOfRows)
       _ <- cleanUpAfterFailure(journeyType, req.userAnswers)
     } yield ()
+  }
+
+  private def auditBulkSubmissionFailure(transferType: TransferType, submissionId: SubmissionId)
+                                        (using request: StcDataRequest[?], hc: HeaderCarrier): Unit = {
+    val (subscriptionId, affinityGroup, credentialId) = extractComponentsFrom(request)
+    auditService.audit(AuditModel(SubmissionFailure, subscriptionId, affinityGroup, credentialId, Some(submissionId), AuditType.fromTransferType(transferType)))
   }
 
   private def cleanUpAfterFailure(journeyType: JourneyType, userAnswers: UserAnswers)(implicit hc: HeaderCarrier): Future[Unit] =

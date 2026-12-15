@@ -28,7 +28,7 @@ object JourneyStatus {
   case object SubmissionFailure extends WithName("SubmitFailure") with JourneyStatus
   case object SubmissionSuccess extends WithName("SubmitSuccess") with JourneyStatus
 
-  val values: Seq[JourneyStatus] = Seq(StartSubmission, ContinueSubmission)
+  val values: Seq[JourneyStatus] = Seq(StartSubmission, ContinueSubmission, SubmissionSuccess, SubmissionFailure)
 
   val enumerable: Enumerable[JourneyStatus] = Enumerable(values.map(v => v.toString -> v): _*)
 

@@ -32,12 +32,13 @@ import play.api.mvc.{AnyContent, RequestHeader, Session}
 import play.twirl.api.HtmlFormat
 import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.http.HeaderCarrier
-import uk.gov.hmrc.securitiestransferchargefrontend.clients.SaveAndReturnClient
+import uk.gov.hmrc.securitiestransferchargefrontend.clients.{ReliefsUnavailableException, SaveAndReturnClient}
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.{AgentUniqueIdentifier, IndividualUniqueIdentifier, OrganisationUniqueIdentifier, StcAuthorisedRequest, StcDataRequest}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId, SubscriptionId, TransferType}
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.TransferType.{SH03, STF}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, UserAnswers}
-import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.{JsonAuditModel, SH03PostSubmissionAuditModel, STFPostSubmissionAuditModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.{AuditModel, AuditType, JourneyStatus, JsonAuditModel, SH03PostSubmissionAuditModel, STFPostSubmissionAuditModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.JourneyStatus.{SubmissionFailure, SubmissionSuccess}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.bulk.CompanyDetails as BulkCompanyDetails
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.{AlfAddress, AlfConfirmedAddress, Country, SecuritiesTarget, TaxRate}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.ValidatedStcRow
@@ -101,6 +102,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
     when(dataRequest.session).thenReturn(mockSession)
     when(mockUserAnswers.submissionId).thenReturn(submissionId)
     when(mockUserAnswers.fileUploadReference).thenReturn(Some(Fixtures.testFileUploadReference))
+    when(mockUserAnswers.journeyType).thenReturn(JourneyType.STF)
     when(mockStcAuthorisedRequest.subscriptionId).thenReturn(subscriptionId)
 
 
@@ -716,6 +718,131 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
         (audit.currentBatch, audit.totalBatches, audit.totalTransfers, audit.transferMethod, audit.affinityGroup, audit.reference, audit.versionNumber) mustBe
           (1, 1, 1, "oneAtATime", affinityGroup.toString, expectedReference(affinityGroup), 0)
         audit.transfers mustBe Seq(1 -> charges.map(audited(journey, 1)))
+      }
+    }
+  }
+
+  "The single and bulk submission journey status audit, for every journey and affinity group, should" - {
+
+    val journeysAndAffinities = Seq(
+      (STF, AffinityGroup.Individual),
+      (STF, AffinityGroup.Organisation),
+      (STF, AffinityGroup.Agent),
+      (SH03, AffinityGroup.Organisation),
+      (SH03, AffinityGroup.Agent)
+    )
+
+    class StatusSetup(journey: TransferType, affinityGroup: AffinityGroup,
+                      reliefsService: ReliefsService = new StubReliefsService()) extends TestSetup {
+      when(mockStcAuthorisedRequest.affinityGroup).thenReturn(affinityGroup)
+      when(mockStcAuthorisedRequest.uniqueIdentifier).thenReturn(affinityGroup match {
+        case AffinityGroup.Individual   => IndividualUniqueIdentifier(Fixtures.testNino)
+        case AffinityGroup.Organisation => OrganisationUniqueIdentifier(Some(Fixtures.testUtr))
+        case _                          => AgentUniqueIdentifier(Some(Fixtures.testArn))
+      })
+      when(mockStcAuthorisedRequest.credentialId).thenReturn(Fixtures.testCredentialId)
+      when(mockUserAnswers.journeyType).thenReturn(if journey == STF then JourneyType.STF else JourneyType.SH03)
+      val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, reliefsService, mockParsedStcRowsRepository)
+
+      def submitBulk(etmpResponse: Future[SubmissionCreateResponse]): Future[Boolean] = {
+        val rows = List(Fixtures.testValidatedStcRow, Fixtures.testValidatedStcRow)
+        journey match {
+          case STF =>
+            when(mockEtmpSubmissionService.submitBulkStf(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier]))
+              .thenReturn(etmpResponse)
+            service.submitBulkStf(rows, uploadedFileName)
+          case _ =>
+            when(mockEtmpSubmissionService.submitBulkSH03(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier]))
+              .thenReturn(etmpResponse)
+            service.submitBulkSh03(rows, uploadedFileName)
+        }
+      }
+
+      def submitSingle(etmpResponse: Future[SubmissionCreateResponse]): SingleSubmissionOutcome =
+        journey match {
+          case STF =>
+            when(mockEtmpSubmissionService.submitSingleStf(any[SubscriptionId], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier]))
+              .thenReturn(etmpResponse)
+            service.submitSingleStf.futureValue
+          case _ =>
+            when(mockEtmpSubmissionService.submitSingleSh03(any[SubscriptionId], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier]))
+              .thenReturn(etmpResponse)
+            service.submitSingleSh03.futureValue
+        }
+
+      def expectedEvent(journeyStatus: JourneyStatus): AuditModel =
+        AuditModel(journeyStatus, subscriptionId, affinityGroup, Fixtures.testCredentialId, Some(submissionId), AuditType.fromTransferType(journey))
+
+      def sentJourneyStatusEvents(): Seq[AuditModel] = {
+        val captor = ArgumentCaptor.forClass(classOf[JsonAuditModel])
+        verify(mockAuditService, atLeastOnce()).audit(captor.capture())(any())
+        captor.getAllValues.asScala.toSeq.collect { case event: AuditModel => event }
+      }
+
+      def sentJourneyStatusEventsOnceFailureIsHandled(): Seq[AuditModel] = {
+        verify(mockAuditService, Mockito.after(500).atLeastOnce()).audit(isA(classOf[AuditModel]))(any())
+        sentJourneyStatusEvents()
+      }
+    }
+
+    journeysAndAffinities.foreach { case (journey, affinityGroup) =>
+
+      s"send exactly one SubmitSuccess for $journey $affinityGroup when ETMP accepts every row" in new StatusSetup(journey, affinityGroup) {
+        submitBulk(Future.successful(success)).futureValue mustBe true
+        sentJourneyStatusEvents().loneElement mustBe expectedEvent(SubmissionSuccess)
+      }
+
+      s"send exactly one SubmitFailure for $journey $affinityGroup when ETMP rejects the submission" in new StatusSetup(journey, affinityGroup) {
+        submitBulk(Future.successful(failure)).futureValue mustBe false
+        sentJourneyStatusEventsOnceFailureIsHandled().loneElement mustBe expectedEvent(SubmissionFailure)
+      }
+
+      s"send exactly one SubmitFailure for $journey $affinityGroup when ETMP rejects the submission with a validation error" in new StatusSetup(journey, affinityGroup) {
+        submitBulk(Future.successful(SubmissionCreateResponseValidationFailure)).futureValue mustBe false
+        sentJourneyStatusEventsOnceFailureIsHandled().loneElement mustBe expectedEvent(SubmissionFailure)
+      }
+
+      s"send exactly one SubmitFailure for $journey $affinityGroup when the reliefs are unavailable" in new StatusSetup(journey, affinityGroup,
+        reliefsService = new ReliefsService {
+          override def getReliefs()(implicit hc: HeaderCarrier): Future[Seq[Relief]] = Future.failed(new ReliefsUnavailableException("down"))
+        }) {
+        submitBulk(Future.successful(success)).futureValue mustBe false
+        sentJourneyStatusEventsOnceFailureIsHandled().loneElement mustBe expectedEvent(SubmissionFailure)
+      }
+
+      s"send only the SubmitSuccess for $journey $affinityGroup when handling ETMP's success response fails" in new StatusSetup(journey, affinityGroup) {
+        when(mockEtmpSubmissionService.getBulkSubmissionDataStf(any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
+          .thenThrow(new RuntimeException("cannot build the audit data"))
+        when(mockEtmpSubmissionService.getBulkSubmissionDataSh03(any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
+          .thenThrow(new RuntimeException("cannot build the audit data"))
+        submitBulk(Future.successful(success)).failed.futureValue.getMessage mustBe "cannot build the audit data"
+        sentJourneyStatusEvents().loneElement mustBe expectedEvent(SubmissionSuccess)
+      }
+
+      s"send exactly one SubmitSuccess for a single $journey $affinityGroup submission ETMP accepts" in new StatusSetup(journey, affinityGroup) {
+        submitSingle(Future.successful(success)) mustBe SingleSubmissionOutcome.Submitted
+        sentJourneyStatusEvents().loneElement mustBe expectedEvent(SubmissionSuccess)
+      }
+
+      s"send exactly one SubmitFailure for a single $journey $affinityGroup submission ETMP rejects" in new StatusSetup(journey, affinityGroup) {
+        submitSingle(Future.successful(failure)) mustBe SingleSubmissionOutcome.SystemFailure
+        sentJourneyStatusEvents().loneElement mustBe expectedEvent(SubmissionFailure)
+      }
+
+      s"send exactly one SubmitFailure for a single $journey $affinityGroup submission ETMP rejects with a validation error" in new StatusSetup(journey, affinityGroup) {
+        submitSingle(Future.successful(SubmissionCreateResponseValidationFailure)) mustBe SingleSubmissionOutcome.ValidationFailure
+        sentJourneyStatusEvents().loneElement mustBe expectedEvent(SubmissionFailure)
+      }
+
+      s"send exactly one SubmitFailure for a single $journey $affinityGroup submission when the call to ETMP throws (e.g. a 5xx)" in new StatusSetup(journey, affinityGroup) {
+        submitSingle(Future.failed(new RuntimeException("5xx"))) mustBe SingleSubmissionOutcome.SystemFailure
+        sentJourneyStatusEvents().loneElement mustBe expectedEvent(SubmissionFailure)
+      }
+
+      s"send no journey status event for $journey $affinityGroup when ETMP accepts only some of the rows" in new StatusSetup(journey, affinityGroup) {
+        val partialFailure = SubmissionCreateResponsePartialFailure(submissionId, Seq("XREF4-STT"), Map(5 -> "001: invalid row"), 123.45, LocalDate.now(), None)
+        submitBulk(Future.successful(partialFailure)).futureValue mustBe false
+        verify(mockAuditService, Mockito.after(500).never()).audit(isA(classOf[AuditModel]))(any())
       }
     }
   }
