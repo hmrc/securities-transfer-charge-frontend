@@ -75,6 +75,10 @@ class PartialFailureBannerViewModelSpec extends SpecBase with GuiceOneAppPerSuit
     "must show one range when every row is consecutive" in {
       rowRanges(5 to 10) mustBe "5 to 10"
     }
+
+    "must show rows over 1,000 without thousands separators, in ranges and on their own" in {
+      rowRanges(Seq(998) ++ (1003 to 1010) ++ Seq(1200, 9999)) mustBe "998, 1003 to 1010, 1200 and 9999"
+    }
   }
 
   "inWords" - {

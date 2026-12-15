@@ -96,9 +96,10 @@ object PartialFailureBannerViewModel {
       case (acc, row)                                    => (row, row) :: acc
     }.reverse
 
+    // Row numbers are passed as text, so messages doesn't add thousands separators (1003, not 1,003)
     val parts = groups.map {
       case (start, end) if start == end => start.toString
-      case (start, end)                 => messages("submissionDetails.partialFailure.rowRange", start, end)
+      case (start, end)                 => messages("submissionDetails.partialFailure.rowRange", start.toString, end.toString)
     }
 
     parts match {

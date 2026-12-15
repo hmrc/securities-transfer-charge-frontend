@@ -77,11 +77,13 @@ class SubmissionDetailsControllerSpec extends SpecBase {
         now.minusSeconds(5 * 24 * 60 * 60), Some("transfers.xlsx"), Some(30), Some(JourneyType.STF)
       )
 
-      def pageFor(stored: Option[ProcessingStatus]) = {
+      def pageFor(stored: Option[ProcessingStatus]) = pageWhenLookupReturns(Future.successful(stored), stored)
+
+      def pageWhenLookupReturns(lookup: Future[Option[ProcessingStatus]], stored: Option[ProcessingStatus]) = {
         val mockDashboardService = mock[DashboardService]
         when(mockDashboardService.getSubmission(any(), any())(any())).thenReturn(Future.successful(singleSubmissionReadyToPay))
         val mockBulkStatusService = mock[BulkStatusService]
-        when(mockBulkStatusService.getPartiallyFailed(any(), any())).thenReturn(Future.successful(stored))
+        when(mockBulkStatusService.getPartiallyFailed(any(), any())).thenReturn(lookup)
 
         val application = applicationBuilder(userAnswers = Some(emptyUserAnswers))
           .overrides(
@@ -114,6 +116,13 @@ class SubmissionDetailsControllerSpec extends SpecBase {
 
       "must not be shown once the partial failure is no longer stored" in {
         val (resultStatus, body, expected) = pageFor(None)
+
+        resultStatus mustEqual OK
+        body mustEqual expected
+      }
+
+      "must not be shown, and the submission details still shown, if the partial failure can't be looked up" in {
+        val (resultStatus, body, expected) = pageWhenLookupReturns(Future.failed(new RuntimeException("mongo down")), None)
 
         resultStatus mustEqual OK
         body mustEqual expected
