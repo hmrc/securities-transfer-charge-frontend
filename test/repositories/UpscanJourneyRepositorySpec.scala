@@ -27,6 +27,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.upscan.{FileUploa
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.UpscanJourneyRepositoryImpl
 
 import java.time.Instant
+import scala.concurrent.Future
 
 class UpscanJourneyRepositorySpec extends SpecBase with BeforeAndAfterEach {
 
@@ -187,6 +188,52 @@ class UpscanJourneyRepositorySpec extends SpecBase with BeforeAndAfterEach {
       val result = await(repository.find(reference)).value
 
       result.status mustBe UpscanJourneyStatus.Ready
+    }
+  }
+
+  "updateStatusIf" - {
+
+    "move the upload to the new status and return true when it is in the expected status" in {
+
+      val reference = "status-if-ref"
+
+      await(repository.insert(upscanDocument(reference)))
+      await(repository.updateStatus(reference, UpscanJourneyStatus.Ready))
+
+      await(repository.updateStatusIf(reference, UpscanJourneyStatus.Ready, UpscanJourneyStatus.Processing)) mustBe true
+
+      await(repository.find(reference)).value.status mustBe UpscanJourneyStatus.Processing
+    }
+
+    "leave the upload alone and return false when it is not in the expected status" in {
+
+      val reference = "status-if-ref"
+
+      await(repository.insert(upscanDocument(reference)))
+      await(repository.updateStatus(reference, UpscanJourneyStatus.Completed))
+
+      await(repository.updateStatusIf(reference, UpscanJourneyStatus.Ready, UpscanJourneyStatus.Processing)) mustBe false
+
+      await(repository.find(reference)).value.status mustBe UpscanJourneyStatus.Completed
+    }
+
+    "only let one of two concurrent requests move the upload from Ready to Processing" in {
+
+      val reference = "status-if-ref"
+
+      await(repository.insert(upscanDocument(reference)))
+      await(repository.updateStatus(reference, UpscanJourneyStatus.Ready))
+
+      val results = await(Future.sequence(Seq.fill(2)(
+        repository.updateStatusIf(reference, UpscanJourneyStatus.Ready, UpscanJourneyStatus.Processing)
+      )))
+
+      results.count(identity) mustBe 1
+    }
+
+    "return false when there is no upload with the reference" in {
+
+      await(repository.updateStatusIf("missing-ref", UpscanJourneyStatus.Ready, UpscanJourneyStatus.Processing)) mustBe false
     }
   }
 

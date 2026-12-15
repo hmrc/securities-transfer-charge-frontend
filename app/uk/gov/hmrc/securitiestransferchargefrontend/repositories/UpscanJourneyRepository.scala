@@ -47,6 +47,7 @@ trait UpscanJourneyRepository {
 
   def updateStatus(reference: String, status: UpscanJourneyStatus): Future[Unit]
 
+  def updateStatusIf(reference: String, from: UpscanJourneyStatus, to: UpscanJourneyStatus): Future[Boolean]
 
 }
 
@@ -110,6 +111,12 @@ class UpscanJourneyRepositoryImpl @Inject()(
         byReference(reference),
         combine(set("fileUpload.status", status.toString)))
       .toFuture().map(_ => ())
+
+  override def updateStatusIf(reference: String, from: UpscanJourneyStatus, to: UpscanJourneyStatus): Future[Boolean] =
+    collection.updateOne(
+        Filters.and(byReference(reference), Filters.equal("fileUpload.status", from.toString)),
+        set("fileUpload.status", to.toString))
+      .toFuture().map(_.getModifiedCount == 1)
 
   def dropCollection(): Future[Unit] =
     collection
