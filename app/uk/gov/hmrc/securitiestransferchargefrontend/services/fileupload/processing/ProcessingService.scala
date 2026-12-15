@@ -78,7 +78,6 @@ class ProcessingService @Inject()(
         numberOfEntries = numberOfEntries
       )
 
-
     upscanJourneyRepository.updateStatusIf(reference, Ready, Processing).flatMap {
       case false =>
         logger.info(s"Bulk upload $reference is no longer Ready, so another request is already processing it")
