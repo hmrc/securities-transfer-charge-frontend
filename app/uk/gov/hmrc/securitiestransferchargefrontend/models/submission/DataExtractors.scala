@@ -16,6 +16,7 @@
 
 package uk.gov.hmrc.securitiestransferchargefrontend.models.submission
 
+import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.Address
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{Relief, stf}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.ParsedStcRow
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.ReasonForPurchase.{Both, PurchasedForCancellation, PurchasedToPlaceIntoTreasury}
@@ -103,21 +104,24 @@ object DataExtractors {
       postcode = required(row.sellerPostcode, "sellerPostcode", row.rowNumber),
       country = sellerCountry(row.sellerAddressInUK, row.sellerCountry, row.rowNumber)
     )
-  
+  val agentBuyerAddress: Address = Address(addressLine1 = "1 Street", addressLine2 = None, addressLine3 = None, postcode = "ZZ1 1ZZ", countryCode = "GB")
+  val agentBuyerEmail = "foo@email.com"
+  val agentBuyerName = "Buyer 1"
+
   private[submission] val buyerName: AffinityData => String =
     case Individual(name, _, _, _) => name
     case Organisation(name, _, _, _) => name
-    case _ => ??? // ToDo: For agents this will be in the spreadsheet in a location tbd
+    case _ => agentBuyerName // ToDo: For agents this will be in the spreadsheet in a location tbd
 
   private[submission] val buyerAddress: AffinityData => stf.Address =
     case Individual(_, address, _, _) => address
     case Organisation(_, address, _, _) => address
-    case _ => ??? // ToDo: ToDo: For agents this will be in the spreadsheet in a location tbd
+    case _ => agentBuyerAddress // ToDo: ToDo: For agents this will be in the spreadsheet in a location tbd
 
   private[submission] val buyerEmail: AffinityData => String =
     case Individual(_, _, email, _) => email
     case Organisation(_, _, email, _) => email
-    case _ => ??? // ToDo: For agents this will be in the spreadsheet in a location tbd
+    case _ => agentBuyerEmail // ToDo: For agents this will be in the spreadsheet in a location tbd
 
   private[submission] val uniqueId: AffinityData => Option[String] = {
     case Individual(_, _, _, nino) => Some(nino)
