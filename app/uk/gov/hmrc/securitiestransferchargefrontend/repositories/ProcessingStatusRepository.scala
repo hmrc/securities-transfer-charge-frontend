@@ -42,6 +42,7 @@ trait ProcessingStatusRepository:
   def findByGroup(group: GroupIdentifier): Future[Map[SubmissionId, Status]]
   def findFailedByGroup(group: GroupIdentifier): Future[Seq[ProcessingStatus]]
   def findFailed(group: GroupIdentifier, submissionId: SubmissionId): Future[Option[ProcessingStatus]]
+  def findPartiallyFailed(group: GroupIdentifier, submissionId: SubmissionId): Future[Option[ProcessingStatus]]
 
 
 @Singleton
@@ -119,6 +120,11 @@ class ProcessingStatusRepositoryImpl @Inject()(mongoComponent: MongoComponent, a
   override def findFailed(group: GroupIdentifier, submissionId: SubmissionId): Future[Option[ProcessingStatus]] =
     collection
       .find(Filters.and(bySubmissionIdAndGroupId(submissionId, group), Filters.equal("status", "Failed")))
+      .headOption()
+
+  override def findPartiallyFailed(group: GroupIdentifier, submissionId: SubmissionId): Future[Option[ProcessingStatus]] =
+    collection
+      .find(Filters.and(bySubmissionIdAndGroupId(submissionId, group), Filters.exists("status.PartiallyFailed")))
       .headOption()
 
   def dropCollection(): Future[Unit] =

@@ -93,7 +93,7 @@ class CheckYourAnswersController @Inject()(
           for {
             answers   <- Future.fromTry(request.userAnswers.set(BulkConfirmationDetailsPage, details))
             nextPage  <-  navigator.nextPage(BulkCheckYourAnswersPage, NormalMode, answers, isReturn(request))
-            _         =   transactionSubmissionService.submitBulkStf(rows)
+            _         =   transactionSubmissionService.submitBulkStf(rows, doc.fileName)
           } yield Redirect(nextPage)
 
         case None => Future.successful(Redirect(JourneyRecoveryController.onPageLoad()))

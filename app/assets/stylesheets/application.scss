@@ -34,3 +34,9 @@
         width: 3em;
     }
 }
+
+// Partial failure banner on Submission details: the text uses the full width of the banner
+// instead of GOV.UK's two-thirds line length
+.stc-notification-banner--full-width .govuk-notification-banner__content > * {
+    max-width: none;
+}

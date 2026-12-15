@@ -202,7 +202,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with BeforeAndAfterEach {
         when(mockCyaService.paymentDueBy(someTestDoc)).thenReturn(testPaymentDueBy)
         when(mockCyaService.totalTaxDue(someTestDoc, StubReliefsService.reliefs)).thenReturn(testTaxDue)
         when(mockNavigator.nextPage(any(), any(), any(), anyBoolean())(any())).thenReturn(Future.successful(testNextPage))
-        when(mockTransactionSubmissionService.submitBulkStf(any())(using any[StcDataRequest[?]]())).thenReturn(Future.successful(true))
+        when(mockTransactionSubmissionService.submitBulkStf(any(), any())(using any[StcDataRequest[?]]())).thenReturn(Future.successful(true))
 
         val application = mockedApp(Some(completeUserAnswers))
 
@@ -222,7 +222,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with BeforeAndAfterEach {
             )
 
           verify(mockSessionRepository, never()).clear(any())
-          verify(mockTransactionSubmissionService).submitBulkStf(eqTo(expectedRows))(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService).submitBulkStf(eqTo(expectedRows), eqTo(someTestDoc.fileName))(using any[StcDataRequest[?]]())
         }
       }
 
@@ -231,7 +231,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with BeforeAndAfterEach {
         when(mockCyaService.paymentDueBy(someTestDoc)).thenReturn(testPaymentDueBy)
         when(mockCyaService.totalTaxDue(someTestDoc, StubReliefsService.reliefs)).thenReturn(testTaxDue)
         when(mockNavigator.nextPage(any(), any(), any(), anyBoolean())(any())).thenReturn(Future.successful(testNextPage))
-        when(mockTransactionSubmissionService.submitBulkStf(any())(using any[StcDataRequest[?]]())).thenReturn(Future.successful(true))
+        when(mockTransactionSubmissionService.submitBulkStf(any(), any())(using any[StcDataRequest[?]]())).thenReturn(Future.successful(true))
 
         val application = mockedApp(Some(answersWithoutAgentRef))
 
@@ -251,7 +251,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with BeforeAndAfterEach {
             )
 
           verify(mockSessionRepository, never()).clear(any())
-          verify(mockTransactionSubmissionService).submitBulkStf(eqTo(expectedRows))(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService).submitBulkStf(eqTo(expectedRows), eqTo(someTestDoc.fileName))(using any[StcDataRequest[?]]())
         }
       }
 
@@ -269,7 +269,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with BeforeAndAfterEach {
 
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
           verify(mockSessionRepository, never()).clear(any())
-          verify(mockTransactionSubmissionService, never()).submitBulkStf(any())(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService, never()).submitBulkStf(any(), any())(using any[StcDataRequest[?]]())
         }
       }
 
@@ -285,7 +285,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with BeforeAndAfterEach {
 
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
           verify(mockSessionRepository, never()).clear(any())
-          verify(mockTransactionSubmissionService, never()).submitBulkStf(any())(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService, never()).submitBulkStf(any(), any())(using any[StcDataRequest[?]]())
         }
       }
     }
@@ -307,7 +307,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with BeforeAndAfterEach {
           redirectLocation(result).value mustEqual testDashboardCall.url
 
           verify(mockNavigator).returnToDashboard(eqTo(answers))
-          verify(mockTransactionSubmissionService, never()).submitBulkStf(any())(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService, never()).submitBulkStf(any(), any())(using any[StcDataRequest[?]]())
         }
       }
 

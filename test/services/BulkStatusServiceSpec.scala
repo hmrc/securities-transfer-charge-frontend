@@ -150,4 +150,15 @@ class BulkStatusServiceSpec extends AnyFreeSpec with Matchers with MockitoSugar 
       new BulkStatusServiceImpl(repository).getFailedSubmission(group, SubmissionId("STT-1")).futureValue mustBe None
     }
   }
+
+  "getPartiallyFailed" - {
+    "must return the stored partial failure for the submission" in {
+      val repository = mock[ProcessingStatusRepository]
+      val stored = ProcessingStatus(group, SubmissionId("STT-1"), PartiallyFailed(Map(3 -> "a")), Instant.parse("2026-12-01T10:00:00Z"),
+        Some("file.xlsx"), Some(10), Some(JourneyType.SH03))
+      when(repository.findPartiallyFailed(group, SubmissionId("STT-1"))).thenReturn(Future.successful(Some(stored)))
+
+      new BulkStatusServiceImpl(repository).getPartiallyFailed(group, SubmissionId("STT-1")).futureValue mustBe Some(stored)
+    }
+  }
 }
