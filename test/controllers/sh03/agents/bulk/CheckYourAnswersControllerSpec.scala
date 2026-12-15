@@ -235,7 +235,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
         when(mockCyaService.paymentDueBy(someTestDoc)).thenReturn(testPaymentDueBy)
         when(mockCyaService.totalTaxDue(someTestDoc, StubReliefsService.reliefs)).thenReturn(testTaxDue)
         when(mockNavigator.nextPage(any(), any(), any(), anyBoolean())(any())).thenReturn(Future.successful(testNextPage))
-        when(mockTransactionSubmissionService.submitBulkSh03(any())(using any[StcDataRequest[?]]())).thenReturn(Future.successful(true))
+        when(mockTransactionSubmissionService.submitBulkSh03(any(), any())(using any[StcDataRequest[?]]())).thenReturn(Future.successful(true))
 
         val application = onSubmitApp(Some(completeUserAnswers))
 
@@ -260,7 +260,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
             )
 
           verify(mockSessionRepository, never()).clear(any())
-          verify(mockTransactionSubmissionService).submitBulkSh03(eqTo(expectedRows))(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService).submitBulkSh03(eqTo(expectedRows), eqTo(someTestDoc.fileName))(using any[StcDataRequest[?]]())
         }
       }
 
@@ -269,7 +269,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
         when(mockCyaService.paymentDueBy(someTestDoc)).thenReturn(testPaymentDueBy)
         when(mockCyaService.totalTaxDue(someTestDoc, StubReliefsService.reliefs)).thenReturn(testTaxDue)
         when(mockNavigator.nextPage(any(), any(), any(), anyBoolean())(any())).thenReturn(Future.successful(testNextPage))
-        when(mockTransactionSubmissionService.submitBulkSh03(any())(using any[StcDataRequest[?]]())).thenReturn(Future.successful(true))
+        when(mockTransactionSubmissionService.submitBulkSh03(any(), any())(using any[StcDataRequest[?]]())).thenReturn(Future.successful(true))
 
         val application = onSubmitApp(Some(answersWithoutAgentRef))
 
@@ -293,7 +293,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
               agentReference = None
             )
           verify(mockSessionRepository, never()).clear(any())
-          verify(mockTransactionSubmissionService).submitBulkSh03(eqTo(expectedRows))(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService).submitBulkSh03(eqTo(expectedRows), eqTo(someTestDoc.fileName))(using any[StcDataRequest[?]]())
         }
       }
 
@@ -324,7 +324,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
           verify(mockSessionRepository, never()).clear(any())
           verify(mockRepository, never()).findDocumentByReference(anyString())
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
-          verify(mockTransactionSubmissionService, never()).submitBulkSh03(any())(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService, never()).submitBulkSh03(any(), any())(using any[StcDataRequest[?]]())
         }
       }
 
@@ -342,7 +342,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
 
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
           verify(mockSessionRepository, never()).clear(any())
-          verify(mockTransactionSubmissionService, never()).submitBulkSh03(any())(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService, never()).submitBulkSh03(any(), any())(using any[StcDataRequest[?]]())
         }
       }
 
@@ -358,7 +358,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
 
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
           verify(mockSessionRepository, never()).clear(any())
-          verify(mockTransactionSubmissionService, never()).submitBulkSh03(any())(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService, never()).submitBulkSh03(any(), any())(using any[StcDataRequest[?]]())
         }
       }
     }

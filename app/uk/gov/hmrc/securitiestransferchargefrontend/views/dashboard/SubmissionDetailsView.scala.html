@@ -17,7 +17,7 @@
 @import uk.gov.hmrc.securitiestransferchargefrontend.views.html.templates
 @import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
 @import uk.gov.hmrc.securitiestransferchargefrontend.controllers.pay.routes as paymentRoutes
-@import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.SubmissionDetailsViewModel
+@import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.{PartialFailureBannerViewModel, SubmissionDetailsViewModel}
 @import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.SubmissionDetailsSummary
 @import uk.gov.hmrc.hmrcfrontend.views.viewmodels.hmrcstandardpage.TemplateOverrides
 
@@ -28,10 +28,18 @@
         govukBreadcrumbs: GovukBreadcrumbs,
         govukButton: GovukButton,
         govUkSummaryList: GovukSummaryList,
-        govukTable: GovukTable
+        govukTable: GovukTable,
+        govukNotificationBanner: GovukNotificationBanner
 )
 
-@(viewModel: SubmissionDetailsViewModel)(implicit request: Request[_], messages: Messages)
+@(viewModel: SubmissionDetailsViewModel, partialFailure: Option[PartialFailureBannerViewModel] = None)(implicit request: Request[_], messages: Messages)
+
+@partialFailureBanner(banner: PartialFailureBannerViewModel) = {
+    <p class="govuk-body govuk-!-text-break-word">@banner.summary</p>
+    <p class="govuk-body">@banner.affectedRows</p>
+    <p class="govuk-body">@messages("submissionDetails.partialFailure.newSubmission.before") <a class="govuk-notification-banner__link" href="@banner.newSubmission.url">@messages("submissionDetails.partialFailure.newSubmission.link")</a> @messages("submissionDetails.partialFailure.newSubmission.after")</p>
+    <p class="govuk-body">@banner.disappears</p>
+}
 
 @layout(
     pageTitle = s"${messages("submissionDetails.title", viewModel.submissionId)} - ${messages("reportAndPay.title")} - ${messages("site.govuk")}",
@@ -47,6 +55,16 @@
             )
         )
     )
+
+    @partialFailure.map { banner =>
+        @govukNotificationBanner(
+            NotificationBanner(
+                title = Text(messages("submissionDetails.partialFailure.title")),
+                content = HtmlContent(partialFailureBanner(banner)),
+                classes = "stc-notification-banner--full-width"
+            )
+        )
+    }
 
     <h1 class="govuk-heading-l">@messages("submissionDetails.heading", viewModel.submissionId)</h1>
 

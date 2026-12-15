@@ -130,4 +130,17 @@ class ProcessingStatusRepositorySpec
       repository.findFailed(group, submissionB).futureValue mustBe None
     }
   }
+
+  "findPartiallyFailed" - {
+    "must return the partial failure for the submission in the group only" in {
+      repository.insert(group, submissionA, Processing).futureValue
+      repository.update(group, submissionA, PartiallyFailed(Map(3 -> "bad row")), Some("a.xlsx"), Some(4), Some(JourneyType.SH03)).futureValue
+      repository.insert(group, submissionB, Processing).futureValue
+      repository.update(group, submissionB, Failed, Some("b.xlsx"), Some(2), Some(JourneyType.STF)).futureValue
+
+      repository.findPartiallyFailed(group, submissionA).futureValue.map(_.fileName) mustBe Some(Some("a.xlsx"))
+      repository.findPartiallyFailed(otherGroup, submissionA).futureValue mustBe None
+      repository.findPartiallyFailed(group, submissionB).futureValue mustBe None
+    }
+  }
 }

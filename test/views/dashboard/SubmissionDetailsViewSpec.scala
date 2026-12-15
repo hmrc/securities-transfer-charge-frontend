@@ -24,10 +24,12 @@ import org.jsoup.nodes.Document
 import play.api.Application
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.pay.routes as paymentRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.routes as sh03OrgRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.TransferType.{Other, SH03, STF}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SttSubmission
 import uk.gov.hmrc.securitiestransferchargefrontend.models.search.SubmissionStatus.{Overdue, ReadyToPay}
-import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.SubmissionDetailsViewModel
+import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.DraftDeletion.InDays
+import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.dashboard.{PartialFailureBannerViewModel, SubmissionDetailsViewModel}
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.dashboard.SubmissionDetailsView
 import views.ViewBaseSpec
 
@@ -314,5 +316,52 @@ class SubmissionDetailsViewSpec extends ViewBaseSpec {
   "have the no-bottom-border class on the total tax due row when no penalty or interest rows are present" in {
     val doc = view(singleSubmissionReadyToPay)
     doc.select(".govuk-summary-list__row.no-bottom-border").size() mustBe 1
+  }
+
+  "The SubmissionDetailsView with a partial failure" - {
+
+    val banner = PartialFailureBannerViewModel(
+      failedTransfers = 15,
+      totalTransfers  = 30,
+      fileName        = "transfers.xlsx",
+      failedRows      = Seq(3, 6, 12) ++ (14 to 25),
+      newSubmission   = sh03OrgRoutes.HowToNotifyAboutShareBuybackController.onPageLoad(),
+      deletion        = InDays(25)
+    )
+
+    val doc = Jsoup.parse(viewInstance(SubmissionDetailsViewModel.build(singleSubmissionReadyToPay), Some(banner))(fakeRequest, messages).body)
+    val bannerElement = doc.select(".govuk-notification-banner")
+
+    "must show an Important banner" in {
+      bannerElement.size() mustBe 1
+      bannerElement.select(".govuk-notification-banner__title").text() mustBe "Important"
+    }
+
+    "must use the full width of the banner for its text" in {
+      bannerElement.hasClass("stc-notification-banner--full-width") mustBe true
+    }
+
+    "must show the banner content (AC1)" in {
+      bannerElement.select(".govuk-body").eachText().asScala.toList mustBe List(
+        "Fifteen of 30 transfers in transfers.xlsx were not processed correctly. The rest have been submitted.",
+        "The affected rows are: 3, 6, 12 and 14 to 25",
+        "You will need to create a new submission and upload the affected rows in a separate file.",
+        "This message will automatically disappear in 25 days."
+      )
+    }
+
+    "must let a long file name wrap inside the banner" in {
+      bannerElement.select(".govuk-body").first().hasClass("govuk-!-text-break-word") mustBe true
+    }
+
+    "must link 'create a new submission' to the How many transfers route" in {
+      val link = bannerElement.select("a.govuk-notification-banner__link")
+      link.text() mustBe "create a new submission"
+      link.attr("href") mustBe sh03OrgRoutes.HowToNotifyAboutShareBuybackController.onPageLoad().url
+    }
+  }
+
+  "The SubmissionDetailsView without a partial failure must not show a banner" in {
+    view(singleSubmissionReadyToPay).select(".govuk-notification-banner").size() mustBe 0
   }
 }

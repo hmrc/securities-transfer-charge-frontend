@@ -33,6 +33,7 @@ trait BulkStatusService {
   def markAsPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId, failures: RowToFailureMap, journeyType: JourneyType, fileName: Option[String], numberOfRows: Int): Future[Unit]
   def getFailedSubmissions(groupId: GroupIdentifier): Future[Seq[FailedSubmission]]
   def getFailedSubmission(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[FailedSubmission]]
+  def getPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[ProcessingStatus]]
 }
 
 final class BulkStatusServiceImpl @Inject() 
@@ -58,6 +59,9 @@ final class BulkStatusServiceImpl @Inject()
 
   override def getFailedSubmission(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[FailedSubmission]] =
     processingStatusRepository.findFailed(groupId, submissionId).map(_.flatMap(toFailedSubmission))
+
+  override def getPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[ProcessingStatus]] =
+    processingStatusRepository.findPartiallyFailed(groupId, submissionId)
 
   // Records stored without the number of rows or journey type cannot be shown, so they are left out.
   private def toFailedSubmission(status: ProcessingStatus): Option[FailedSubmission] =

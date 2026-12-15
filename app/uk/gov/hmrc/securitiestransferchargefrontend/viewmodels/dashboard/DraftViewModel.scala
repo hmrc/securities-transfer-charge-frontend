@@ -22,7 +22,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.models.UserAnswers
 
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.time.{Clock, LocalDate, LocalTime, ZoneId}
+import java.time.{Clock, Instant, LocalDate, LocalTime, ZoneId}
 import java.util.Locale
 
 sealed trait DraftDeletion {
@@ -41,8 +41,12 @@ object DraftDeletion {
    * How long is left before a draft is deleted, counted in whole UK calendar days.
    * Shared by the draft page and the SH03 bulk 'Your file will not be saved' page.
    */
-  def from(userAnswers: UserAnswers, clock: Clock, draftTtlDays: Int): DraftDeletion = {
-    val deletionAt = userAnswers.createdAt.plus(draftTtlDays.toLong, ChronoUnit.DAYS).atZone(ukZone)
+  def from(userAnswers: UserAnswers, clock: Clock, draftTtlDays: Int): DraftDeletion =
+    from(userAnswers.createdAt, clock, draftTtlDays)
+
+  // How long is left before something stored at startedAt is deleted, counted in whole UK calendar days
+  def from(startedAt: Instant, clock: Clock, ttlDays: Int): DraftDeletion = {
+    val deletionAt = startedAt.plus(ttlDays.toLong, ChronoUnit.DAYS).atZone(ukZone)
     val today      = LocalDate.now(clock.withZone(ukZone))
     val daysLeft   = ChronoUnit.DAYS.between(today, deletionAt.toLocalDate)
 

@@ -18,7 +18,7 @@ package base.stubs
 
 import uk.gov.hmrc.securitiestransferchargefrontend.domain.{GroupIdentifier, SubmissionId}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
-import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{FailedSubmission, RowToFailureMap, Status}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{FailedSubmission, ProcessingStatus, RowToFailureMap, Status}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.BulkStatusService
 
 import scala.concurrent.Future
@@ -47,6 +47,9 @@ class StubBulkStatusService extends BulkStatusService {
     Future.successful(Seq.empty)
 
   override def getFailedSubmission(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[FailedSubmission]] =
+    Future.successful(None)
+
+  override def getPartiallyFailed(groupId: GroupIdentifier, submissionId: SubmissionId): Future[Option[ProcessingStatus]] =
     Future.successful(None)
 
 }

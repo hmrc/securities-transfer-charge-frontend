@@ -47,8 +47,8 @@ enum SingleSubmissionOutcome:
 trait TransactionSubmissionService:
   def submitSingleStf(implicit request: StcDataRequest[?]): Future[SingleSubmissionOutcome]
   def submitSingleSh03(implicit request: StcDataRequest[?]): Future[SingleSubmissionOutcome]
-  def submitBulkStf(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean]
-  def submitBulkSh03(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean]
+  def submitBulkStf(rows: Seq[ValidatedStcRow], fileName: String)(using request: StcDataRequest[?]): Future[Boolean]
+  def submitBulkSh03(rows: Seq[ValidatedStcRow], fileName: String)(using request: StcDataRequest[?]): Future[Boolean]
 
 final class TransactionSubmissionServiceImpl @Inject()(
   headerCarrierCreator          : HeaderCarrierCreator,
@@ -114,14 +114,15 @@ final class TransactionSubmissionServiceImpl @Inject()(
     }
   }
 
-  override def submitBulkStf(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean] = {
-    submitBulk(STF, rows)
+  override def submitBulkStf(rows: Seq[ValidatedStcRow], fileName: String)(using request: StcDataRequest[?]): Future[Boolean] = {
+    submitBulk(STF, rows, fileName)
   }
 
-  override def submitBulkSh03(rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean] =
-    submitBulk(SH03, rows)
+  override def submitBulkSh03(rows: Seq[ValidatedStcRow], fileName: String)(using request: StcDataRequest[?]): Future[Boolean] =
+    submitBulk(SH03, rows, fileName)
 
-  private def submitBulk(transferType: TransferType, rows: Seq[ValidatedStcRow])(using request: StcDataRequest[?]): Future[Boolean] = {
+  // fileName is the name of the uploaded file, from its parsed rows. Unlike the upload record, these are kept as long as the draft.
+  private def submitBulk(transferType: TransferType, rows: Seq[ValidatedStcRow], fileName: String)(using request: StcDataRequest[?]): Future[Boolean] = {
     implicit val hc: HeaderCarrier = headerCarrierCreator.create(request)
     val submissionId = request.userAnswers.submissionId
     val submit = bulkSubmitFunctionFor(transferType)
@@ -143,8 +144,8 @@ final class TransactionSubmissionServiceImpl @Inject()(
 
       _ = response.fold(
         onSuccess        = handleBulkSuccess(transferType, affinityData, rows, reliefs.getOrElse(Seq.empty)),
-        onPartialFailure = pf => uploadedFileName.flatMap(fileName => handleBulkPartialFailure(pf, fileName, rows.size)),
-        onFailure        = uploadedFileName.flatMap(fileName => handleBulkFailure(submissionId, fileName, rows.size))
+        onPartialFailure = pf => handleBulkPartialFailure(pf, Some(fileName), rows.size),
+        onFailure        = handleBulkFailure(submissionId, Some(fileName), rows.size)
       )
       _ <- if (response.hasAcceptedTransfers) storeUploadedFileChecksum(group) else Future.unit
     } yield response.isSuccessful
@@ -233,18 +234,6 @@ final class TransactionSubmissionServiceImpl @Inject()(
     request.userAnswers.fileUploadReference match {
       case Some(reference) => upscanJourneyRepository.find(reference).map(_.flatMap(_.uploadDetails).map(_.checksum))
       case None            => Future.successful(None)
-    }
-
-  private def uploadedFileName(using request: StcDataRequest[?]): Future[Option[String]] =
-    request.userAnswers.fileUploadReference match {
-      case Some(reference) =>
-        upscanJourneyRepository.find(reference)
-          .map(_.flatMap(_.uploadDetails).map(_.fileName))
-          .recover { case NonFatal(e) =>
-            logger.warn(s"Unable to find the uploaded file name for reference $reference", e)
-            None
-          }
-      case None => Future.successful(None)
     }
 
   private def handleBulkSuccess(transferType: TransferType, affinityData: AffinityData, rows: Seq[ValidatedStcRow], reliefs: Seq[Relief])

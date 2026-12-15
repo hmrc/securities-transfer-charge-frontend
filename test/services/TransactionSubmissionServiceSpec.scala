@@ -55,7 +55,10 @@ import scala.util.Random
 
 class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase with ScalaFutures with MockitoSugar with BeforeAndAfterEach with AuditTestSupport with FileUploadFixtures with LoneElement:
 
+  private val uploadedFileName = "transfers.xlsx"
+
   trait TestSetup {
+
     implicit val dataRequest: StcDataRequest[AnyContent] = mock[StcDataRequest[AnyContent]]
 
     private val unitF = Future.successful(())
@@ -219,7 +222,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockStcAuthorisedRequest.uniqueIdentifier).thenReturn(IndividualUniqueIdentifier(Fixtures.testNino))
       when(mockEtmpSubmissionService.submitBulkStf(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier])).thenReturn(Future.successful(success))
       val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
-      val outcome = service.submitBulkStf(List(Fixtures.testValidatedStcRow))
+      val outcome = service.submitBulkStf(List(Fixtures.testValidatedStcRow), uploadedFileName)
       whenReady(outcome) { r =>
         verify(mockNrsService, org.mockito.Mockito.timeout(2000).times(1)).bulkSubmissionNotableEvent(any[CyaHtmlData], any[String], any[SubmissionId], any[FileUpload])(any[StcDataRequest[?]], any[HeaderCarrier])
         r mustBe true
@@ -229,7 +232,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockStcAuthorisedRequest.uniqueIdentifier).thenReturn(IndividualUniqueIdentifier(Fixtures.testNino))
       when(mockEtmpSubmissionService.submitBulkStf(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier])).thenReturn(Future.successful(failure))
       val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
-      val outcome = service.submitBulkStf(List(Fixtures.testValidatedStcRow))
+      val outcome = service.submitBulkStf(List(Fixtures.testValidatedStcRow), uploadedFileName)
       whenReady(outcome) { r =>
         verify(mockNrsService, never).bulkSubmissionNotableEvent(any[CyaHtmlData], any[String], any[SubmissionId], any[FileUpload])(any[StcDataRequest[?]], any[HeaderCarrier])
         r mustBe false
@@ -239,7 +242,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockStcAuthorisedRequest.uniqueIdentifier).thenReturn(IndividualUniqueIdentifier(Fixtures.testNino))
       when(mockEtmpSubmissionService.submitBulkSH03(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier])).thenReturn(Future.successful(success))
       val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
-      val outcome = service.submitBulkSh03(List(Fixtures.testValidatedStcRow))
+      val outcome = service.submitBulkSh03(List(Fixtures.testValidatedStcRow), uploadedFileName)
       whenReady(outcome) { r =>
         verify(mockNrsService, times(1)).bulkSubmissionNotableEvent(any[CyaHtmlData], any[String], any[SubmissionId], any[FileUpload])(any[StcDataRequest[?]], any[HeaderCarrier])
         r mustBe true
@@ -249,7 +252,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockStcAuthorisedRequest.uniqueIdentifier).thenReturn(IndividualUniqueIdentifier(Fixtures.testNino))
       when(mockEtmpSubmissionService.submitBulkSH03(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier])).thenReturn(Future.successful(failure))
       val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
-      val outcome = service.submitBulkSh03(List(Fixtures.testValidatedStcRow))
+      val outcome = service.submitBulkSh03(List(Fixtures.testValidatedStcRow), uploadedFileName)
       whenReady(outcome) { r =>
         verify(mockNrsService, never).bulkSubmissionNotableEvent(any[CyaHtmlData], any[String], any[SubmissionId], any[FileUpload])(any[StcDataRequest[?]], any[HeaderCarrier])
         r mustBe false
@@ -259,7 +262,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockStcAuthorisedRequest.uniqueIdentifier).thenReturn(IndividualUniqueIdentifier(Fixtures.testNino))
       when(mockEtmpSubmissionService.submitBulkStf(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier])).thenReturn(Future.successful(success))
       val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
-      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow))) { r =>
+      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow), uploadedFileName)) { r =>
         verify(mockUpscanJourneyRepository, Mockito.timeout(1000).times(2)).find(Fixtures.testFileUploadReference)
         verify(mockNrsService, Mockito.timeout(1000)).bulkSubmissionNotableEvent(
           any[CyaHtmlData], org.mockito.ArgumentMatchers.eq(testUtrn), org.mockito.ArgumentMatchers.eq(submissionId), org.mockito.ArgumentMatchers.eq(readyFileUpload(Fixtures.testFileUploadReference))
@@ -272,7 +275,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockEtmpSubmissionService.submitBulkStf(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier])).thenReturn(Future.successful(success))
       when(mockUserAnswers.fileUploadReference).thenReturn(None)
       val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
-      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow))) { r =>
+      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow), uploadedFileName)) { r =>
         verify(mockUpscanJourneyRepository, Mockito.after(500).never()).find(any[String])
         verify(mockNrsService, never).bulkSubmissionNotableEvent(any[CyaHtmlData], any[String], any[SubmissionId], any[FileUpload])(any[StcDataRequest[?]], any[HeaderCarrier])
         r mustBe true
@@ -283,7 +286,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockEtmpSubmissionService.submitBulkStf(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier])).thenReturn(Future.successful(success))
       when(mockCyaHtmlRepository.retrieve(any[SubmissionId])).thenReturn(Future.successful(None))
       val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
-      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow))) { r =>
+      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow), uploadedFileName)) { r =>
         verify(mockCyaHtmlRepository, Mockito.timeout(1000)).retrieve(submissionId)
         verify(mockUpscanJourneyRepository, Mockito.after(500).times(1)).find(any[String])
         verify(mockNrsService, never).bulkSubmissionNotableEvent(any[CyaHtmlData], any[String], any[SubmissionId], any[FileUpload])(any[StcDataRequest[?]], any[HeaderCarrier])
@@ -295,7 +298,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockEtmpSubmissionService.submitBulkStf(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier])).thenReturn(Future.successful(success))
       when(mockUpscanJourneyRepository.find(any[String])).thenReturn(Future.successful(None))
       val service = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, stubBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
-      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow))) { r =>
+      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow), uploadedFileName)) { r =>
         verify(mockUpscanJourneyRepository, Mockito.timeout(1000).times(2)).find(Fixtures.testFileUploadReference)
         verify(mockNrsService, Mockito.after(500).never()).bulkSubmissionNotableEvent(any[CyaHtmlData], any[String], any[SubmissionId], any[FileUpload])(any[StcDataRequest[?]], any[HeaderCarrier])
         r mustBe true
@@ -348,7 +351,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
 
     "Store the hash of the uploaded file against the user group if ETMP succeeds" in new BulkSetup {
       etmpRespondsWith(success)
-      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow))) { r =>
+      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow), uploadedFileName)) { r =>
         verify(mockChecksumService, times(1)).storeHash(eqTo(Fixtures.testGroupIdentifier), eqTo(uploadDetails.checksum))
         r mustBe true
       }
@@ -356,7 +359,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
 
     "Store the hash of the uploaded file against the user group if ETMP succeeds (SH03)" in new BulkSetup {
       etmpRespondsWith(success)
-      whenReady(service.submitBulkSh03(List(Fixtures.testValidatedStcRow))) { r =>
+      whenReady(service.submitBulkSh03(List(Fixtures.testValidatedStcRow), uploadedFileName)) { r =>
         verify(mockChecksumService, times(1)).storeHash(eqTo(Fixtures.testGroupIdentifier), eqTo(uploadDetails.checksum))
         r mustBe true
       }
@@ -364,7 +367,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
 
     "Store the hash of the uploaded file if ETMP accepts only some of the rows" in new BulkSetup {
       etmpRespondsWith(partialFailure)
-      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow))) { r =>
+      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow), uploadedFileName)) { r =>
         verify(mockChecksumService, times(1)).storeHash(eqTo(Fixtures.testGroupIdentifier), eqTo(uploadDetails.checksum))
         r mustBe false
       }
@@ -377,10 +380,10 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockUserAnswers.journeyType).thenReturn(JourneyType.STF)
       val serviceWithMockStatus = new TransactionSubmissionServiceImpl(mockHeaderCarrierCreator, mockEtmpSubmissionService, mockSaveAndReturnClient, mockNrsService, mockCyaHtmlRepository, mockTransactionResponseRepository, mockBulkStatusService, mockSubscriptionService, mockAuditService, mockUpscanJourneyRepository, mockChecksumService, new StubReliefsService(), mockParsedStcRowsRepository)
       etmpRespondsWith(partialFailure)
-      whenReady(serviceWithMockStatus.submitBulkStf(List(Fixtures.testValidatedStcRow, Fixtures.testValidatedStcRow))) { _ =>
+      whenReady(serviceWithMockStatus.submitBulkStf(List(Fixtures.testValidatedStcRow, Fixtures.testValidatedStcRow), uploadedFileName)) { _ =>
         verify(mockBulkStatusService, Mockito.timeout(1000).times(1))
           .markAsPartiallyFailed(eqTo(Fixtures.testGroupIdentifier), eqTo(submissionId), eqTo(Map(1 -> "001: invalid row")),
-            eqTo(JourneyType.STF), eqTo(Some(uploadDetails.fileName)), eqTo(2))
+            eqTo(JourneyType.STF), eqTo(Some(uploadedFileName)), eqTo(2))
       }
     }
 
@@ -396,21 +399,21 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
     // Some transfers were submitted, so the submission is no longer a draft. Only a total SH03 failure keeps its draft.
     "Delete the STF draft when ETMP accepts only some of the rows" in new BulkPartialFailureSetup {
       when(mockUserAnswers.journeyType).thenReturn(JourneyType.STF)
-      whenReady(serviceWithMockStatus.submitBulkStf(rows)) { _ =>
+      whenReady(serviceWithMockStatus.submitBulkStf(rows, uploadedFileName)) { _ =>
         verify(mockSaveAndReturnClient, Mockito.timeout(1000).times(1)).deleteDraft(eqTo(submissionId))(any[HeaderCarrier])
       }
     }
 
     "Delete the SH03 draft when ETMP accepts only some of the rows" in new BulkPartialFailureSetup {
       when(mockUserAnswers.journeyType).thenReturn(JourneyType.SH03)
-      whenReady(serviceWithMockStatus.submitBulkSh03(rows)) { _ =>
+      whenReady(serviceWithMockStatus.submitBulkSh03(rows, uploadedFileName)) { _ =>
         verify(mockSaveAndReturnClient, Mockito.timeout(1000).times(1)).deleteDraft(eqTo(submissionId))(any[HeaderCarrier])
       }
     }
 
     "Not save the draft without its file reference when ETMP accepts only some of the SH03 rows" in new BulkPartialFailureSetup {
       when(mockUserAnswers.journeyType).thenReturn(JourneyType.SH03)
-      whenReady(serviceWithMockStatus.submitBulkSh03(rows)) { _ =>
+      whenReady(serviceWithMockStatus.submitBulkSh03(rows, uploadedFileName)) { _ =>
         verify(mockSaveAndReturnClient, Mockito.timeout(1000).times(1)).deleteDraft(eqTo(submissionId))(any[HeaderCarrier])
         verify(mockSaveAndReturnClient, never()).save(any[UserAnswers])(any[HeaderCarrier])
       }
@@ -418,7 +421,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
 
     "Not store the hash of the uploaded file if ETMP fails" in new BulkSetup {
       etmpRespondsWith(failure)
-      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow))) { r =>
+      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow), uploadedFileName)) { r =>
         verify(mockChecksumService, never()).storeHash(any(), any())
         r mustBe false
       }
@@ -436,9 +439,9 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
 
     "Mark the submission as failed with the uploaded file name and number of rows if ETMP fails" in new BulkFailureSetup {
       etmpRespondsWith(failure)
-      whenReady(serviceWithMockStatus.submitBulkStf(rows)) { r =>
+      whenReady(serviceWithMockStatus.submitBulkStf(rows, uploadedFileName)) { r =>
         verify(mockBulkStatusService, Mockito.timeout(1000).times(1))
-          .markAsFailed(eqTo(Fixtures.testGroupIdentifier), eqTo(submissionId), eqTo(JourneyType.STF), eqTo(Some(uploadDetails.fileName)), eqTo(2))
+          .markAsFailed(eqTo(Fixtures.testGroupIdentifier), eqTo(submissionId), eqTo(JourneyType.STF), eqTo(Some(uploadedFileName)), eqTo(2))
         r mustBe false
       }
     }
@@ -446,26 +449,26 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
     "Mark the submission as failed with the uploaded file name and number of rows if ETMP fails (SH03)" in new BulkFailureSetup {
       when(mockUserAnswers.journeyType).thenReturn(JourneyType.SH03)
       etmpRespondsWith(failure)
-      whenReady(serviceWithMockStatus.submitBulkSh03(rows)) { r =>
+      whenReady(serviceWithMockStatus.submitBulkSh03(rows, uploadedFileName)) { r =>
         verify(mockBulkStatusService, Mockito.timeout(1000).times(1))
-          .markAsFailed(eqTo(Fixtures.testGroupIdentifier), eqTo(submissionId), eqTo(JourneyType.SH03), eqTo(Some(uploadDetails.fileName)), eqTo(2))
+          .markAsFailed(eqTo(Fixtures.testGroupIdentifier), eqTo(submissionId), eqTo(JourneyType.SH03), eqTo(Some(uploadedFileName)), eqTo(2))
         r mustBe false
       }
     }
 
-    "Mark the submission as failed without a file name if the uploaded file cannot be found" in new BulkFailureSetup {
-      when(mockUpscanJourneyRepository.find(any[String])).thenReturn(Future.failed(new RuntimeException("mongo down")))
+    "Store the file name from the parsed rows, not the upload record, which may have expired" in new BulkFailureSetup {
+      when(mockUpscanJourneyRepository.find(any[String])).thenReturn(Future.successful(None))
       etmpRespondsWith(failure)
-      whenReady(serviceWithMockStatus.submitBulkStf(rows)) { r =>
+      whenReady(serviceWithMockStatus.submitBulkStf(rows, uploadedFileName)) { r =>
         verify(mockBulkStatusService, Mockito.timeout(1000).times(1))
-          .markAsFailed(eqTo(Fixtures.testGroupIdentifier), eqTo(submissionId), eqTo(JourneyType.STF), eqTo(None), eqTo(2))
+          .markAsFailed(eqTo(Fixtures.testGroupIdentifier), eqTo(submissionId), eqTo(JourneyType.STF), eqTo(Some(uploadedFileName)), eqTo(2))
         r mustBe false
       }
     }
 
     "Delete the draft after marking an STF submission as failed" in new BulkFailureSetup {
       etmpRespondsWith(failure)
-      whenReady(serviceWithMockStatus.submitBulkStf(rows)) { r =>
+      whenReady(serviceWithMockStatus.submitBulkStf(rows, uploadedFileName)) { r =>
         val inOrder = Mockito.inOrder(mockBulkStatusService, mockSaveAndReturnClient)
         inOrder.verify(mockBulkStatusService, Mockito.timeout(1000))
           .markAsFailed(any[GroupIdentifier], eqTo(submissionId), eqTo(JourneyType.STF), any[Option[String]], any[Int])
@@ -477,7 +480,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
     "Not delete the draft when an SH03 submission fails" in new BulkFailureSetup {
       when(mockUserAnswers.journeyType).thenReturn(JourneyType.SH03)
       etmpRespondsWith(failure)
-      whenReady(serviceWithMockStatus.submitBulkSh03(rows)) { r =>
+      whenReady(serviceWithMockStatus.submitBulkSh03(rows, uploadedFileName)) { r =>
         verify(mockBulkStatusService, Mockito.timeout(1000).times(1))
           .markAsFailed(any[GroupIdentifier], eqTo(submissionId), eqTo(JourneyType.SH03), any[Option[String]], any[Int])
         verify(mockSaveAndReturnClient, Mockito.after(500).never()).deleteDraft(any[SubmissionId])(any[HeaderCarrier])
@@ -488,7 +491,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
     "Save the SH03 draft without the file, then delete the parsed rows, when an SH03 submission fails" in new BulkFailureSetup {
       when(mockUserAnswers.journeyType).thenReturn(JourneyType.SH03)
       etmpRespondsWith(failure)
-      whenReady(serviceWithMockStatus.submitBulkSh03(rows)) { r =>
+      whenReady(serviceWithMockStatus.submitBulkSh03(rows, uploadedFileName)) { r =>
         val inOrder = Mockito.inOrder(mockBulkStatusService, mockUserAnswers, mockSaveAndReturnClient, mockParsedStcRowsRepository)
         inOrder.verify(mockBulkStatusService, Mockito.timeout(1000))
           .markAsFailed(any[GroupIdentifier], eqTo(submissionId), eqTo(JourneyType.SH03), any[Option[String]], any[Int])
@@ -503,7 +506,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockUserAnswers.journeyType).thenReturn(JourneyType.SH03)
       when(mockSaveAndReturnClient.save(any[UserAnswers])(any[HeaderCarrier])).thenReturn(Future.failed(new RuntimeException("save-and-return down")))
       etmpRespondsWith(failure)
-      whenReady(serviceWithMockStatus.submitBulkSh03(rows)) { r =>
+      whenReady(serviceWithMockStatus.submitBulkSh03(rows, uploadedFileName)) { r =>
         verify(mockParsedStcRowsRepository, Mockito.timeout(1000)).delete(eqTo(Fixtures.testFileUploadReference))
         r mustBe false
       }
@@ -511,7 +514,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
 
     "Not delete any parsed rows when an STF submission fails" in new BulkFailureSetup {
       etmpRespondsWith(failure)
-      whenReady(serviceWithMockStatus.submitBulkStf(rows)) { r =>
+      whenReady(serviceWithMockStatus.submitBulkStf(rows, uploadedFileName)) { r =>
         verify(mockSaveAndReturnClient, Mockito.timeout(1000)).deleteDraft(eqTo(submissionId))(any[HeaderCarrier])
         verify(mockParsedStcRowsRepository, Mockito.after(500).never()).delete(any[String])
         r mustBe false
@@ -522,18 +525,18 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
       when(mockBulkStatusService.markAsFailed(any[GroupIdentifier], any[SubmissionId], any[JourneyType], any[Option[String]], any[Int]))
         .thenReturn(Future.failed(new RuntimeException("mongo down")))
       etmpRespondsWith(failure)
-      whenReady(serviceWithMockStatus.submitBulkStf(rows)) { r =>
+      whenReady(serviceWithMockStatus.submitBulkStf(rows, uploadedFileName)) { r =>
         verify(mockSaveAndReturnClient, Mockito.after(500).never()).deleteDraft(any[SubmissionId])(any[HeaderCarrier])
         r mustBe false
       }
     }
 
-    "Mark the submission as failed without a file name if there is no file upload reference in the user answers" in new BulkFailureSetup {
+    "Mark the submission as failed with the file name even if there is no file upload reference in the user answers" in new BulkFailureSetup {
       when(mockUserAnswers.fileUploadReference).thenReturn(None)
       etmpRespondsWith(failure)
-      whenReady(serviceWithMockStatus.submitBulkStf(rows)) { r =>
+      whenReady(serviceWithMockStatus.submitBulkStf(rows, uploadedFileName)) { r =>
         verify(mockBulkStatusService, Mockito.timeout(1000).times(1))
-          .markAsFailed(eqTo(Fixtures.testGroupIdentifier), eqTo(submissionId), eqTo(JourneyType.STF), eqTo(None), eqTo(2))
+          .markAsFailed(eqTo(Fixtures.testGroupIdentifier), eqTo(submissionId), eqTo(JourneyType.STF), eqTo(Some(uploadedFileName)), eqTo(2))
         r mustBe false
       }
     }
@@ -541,7 +544,7 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
     "Not store a hash if there is no file upload reference in the user answers" in new BulkSetup {
       when(mockUserAnswers.fileUploadReference).thenReturn(None)
       etmpRespondsWith(success)
-      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow))) { r =>
+      whenReady(service.submitBulkStf(List(Fixtures.testValidatedStcRow), uploadedFileName)) { r =>
         verify(mockUpscanJourneyRepository, never()).find(any())
         verify(mockChecksumService, never()).storeHash(any(), any())
         r mustBe true
@@ -608,13 +611,13 @@ class TransactionSubmissionServiceSpec extends AnyFreeSpec with Matchers with Sp
             .thenReturn(etmpResponse)
           when(mockEtmpSubmissionService.getBulkSubmissionDataStf(any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
             .thenReturn(rows.map(stfRequest))
-          service.submitBulkStf(rows).futureValue
+          service.submitBulkStf(rows, uploadedFileName).futureValue
         case _ =>
           when(mockEtmpSubmissionService.submitBulkSH03(any[SubscriptionId], any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]])(any[HeaderCarrier]))
             .thenReturn(etmpResponse)
           when(mockEtmpSubmissionService.getBulkSubmissionDataSh03(any[Seq[ValidatedStcRow]], any[UserAnswers], any[AffinityData], any[Seq[Relief]]))
             .thenReturn(Some(declaration -> rows.map(sh03Request)))
-          service.submitBulkSh03(rows).futureValue
+          service.submitBulkSh03(rows, uploadedFileName).futureValue
       }
 
       def submitSingle(journey: TransferType, charges: Seq[StcChargeSuccess]): SingleSubmissionOutcome = {

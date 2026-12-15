@@ -229,7 +229,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with MockitoSugar with Fil
         when(mockCyaService.paymentDueBy(parsedStcRowsDocument)).thenReturn(testPaymentDueBy)
         when(mockCyaService.totalTaxDue(parsedStcRowsDocument, StubReliefsService.reliefs)).thenReturn(testTaxDue)
         when(mockNavigator.nextPage(any(), any(), any(), anyBoolean())(any())).thenReturn(Future.successful(testNextPage))
-        when(mockTransactionSubmissionService.submitBulkStf(any())(using any[StcDataRequest[?]]())).thenReturn(Future.successful(true))
+        when(mockTransactionSubmissionService.submitBulkStf(any(), any())(using any[StcDataRequest[?]]())).thenReturn(Future.successful(true))
 
         val application = submitApplication(userAnswers = Some(answersForThisUpload))
 
@@ -253,7 +253,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with MockitoSugar with Fil
             )
 
           val requestCaptor = ArgumentCaptor.forClass(classOf[StcDataRequest[?]])
-          verify(mockTransactionSubmissionService).submitBulkStf(eqTo(expectedRows))(using requestCaptor.capture())
+          verify(mockTransactionSubmissionService).submitBulkStf(eqTo(expectedRows), eqTo(testFileName))(using requestCaptor.capture())
           requestCaptor.getValue.userAnswers.submissionId mustEqual submissionId
 
           verify(mockSubmissionIdClient, never()).nextSubmissionId()(any())
@@ -273,7 +273,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with MockitoSugar with Fil
           redirectLocation(result).value mustEqual routes.JourneyRecoveryController.onPageLoad().url
 
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
-          verify(mockTransactionSubmissionService, never()).submitBulkStf(any())(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService, never()).submitBulkStf(any(), any())(using any[StcDataRequest[?]]())
         }
       }
 
@@ -287,7 +287,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with MockitoSugar with Fil
           redirectLocation(result).value mustEqual routes.JourneyRecoveryController.onPageLoad().url
 
           verify(mockNavigator, never()).nextPage(any(), any(), any(), anyBoolean())(any())
-          verify(mockTransactionSubmissionService, never()).submitBulkStf(any())(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService, never()).submitBulkStf(any(), any())(using any[StcDataRequest[?]]())
         }
       }
     }
@@ -310,7 +310,7 @@ class CheckYourAnswersControllerSpec extends SpecBase with MockitoSugar with Fil
 
           verify(mockSaveAndReturnClient).deleteDraft(eqTo(answersForThisUpload.submissionId))(using any())
           verify(mockNavigator).returnToDashboard(eqTo(answersForThisUpload))
-          verify(mockTransactionSubmissionService, never()).submitBulkStf(any())(using any[StcDataRequest[?]]())
+          verify(mockTransactionSubmissionService, never()).submitBulkStf(any(), any())(using any[StcDataRequest[?]]())
         }
       }
 
