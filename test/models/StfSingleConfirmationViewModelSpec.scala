@@ -1,0 +1,59 @@
+/*
+ * Copyright 2026 HM Revenue & Customs
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package models
+
+import base.SpecBase
+import play.api.i18n.Lang
+import uk.gov.hmrc.securitiestransferchargefrontend.models.StfSingleConfirmationState.*
+import uk.gov.hmrc.securitiestransferchargefrontend.models.StfSingleConfirmationViewModel
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.StcChargeSuccess
+import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
+
+import java.time.LocalDate
+
+class StfSingleConfirmationViewModelSpec extends SpecBase {
+
+  private given Lang = Lang("en")
+
+  private def charge(chargeType: String, amount: BigDecimal) =
+    StcChargeSuccess(1, "1234567890", "desc", "REF", chargeType, amount, "2026-06-23")
+
+  private def response(tax: BigDecimal, penalties: BigDecimal) =
+    val charges = Seq(charge("STT", tax), charge("LFP", penalties / 2), charge("LPI", penalties / 2))
+    SubmissionCreateResponseSuccess(submissionId, "1234567890", Seq("REF"), tax + penalties,
+      LocalDate.of(2026, 6, 23), None, charges, Some(LocalDate.of(2026, 6, 1)))
+
+  "StfSingleConfirmationViewModel" - {
+    "derives the state from tax and penalties" in {
+      StfSingleConfirmationViewModel(response(10, 0)).state mustBe TaxDueNoPenalties
+      StfSingleConfirmationViewModel(response(0, 0)).state mustBe NoTaxDueNoPenalties
+      StfSingleConfirmationViewModel(response(10, 5)).state mustBe TaxDueAndPenalties
+      StfSingleConfirmationViewModel(response(0, 5)).state mustBe NoTaxDuePenaltiesDue
+    }
+    "only exposes the transfer reference when no tax is due (state D)" in {
+      StfSingleConfirmationViewModel(response(10, 0)).transferReference mustBe None
+      StfSingleConfirmationViewModel(response(10, 5)).transferReference mustBe None
+      StfSingleConfirmationViewModel(response(0, 5)).transferReference mustBe Some("1234567890")
+    }
+    "formats the total and dates" in {
+      val vm = StfSingleConfirmationViewModel(response(10, 0.10))
+      vm.totalToPay mustBe "£10.10"
+      vm.paymentDueBy mustBe "23 June 2026"
+      vm.submissionDate mustBe "1 June 2026"
+    }
+  }
+}

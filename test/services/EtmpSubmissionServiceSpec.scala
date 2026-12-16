@@ -165,6 +165,14 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
         }
       }
 
+    "stamp the submission date on the success response" in {
+      val service = new EtmpSubmissionServiceImpl(FakeEtmpSubmissionClient(successfulChargesResponseGen.sample.get))
+      whenReady(service.submitSingleStf(subscriptionId, mockUserAnswers, affinityData, StubReliefsService.reliefs)) {
+        case success: SubmissionCreateResponseSuccess => success.submissionDate must not be empty
+        case other                                    => fail(s"Expected a success, got $other")
+      }
+    }
+
     "keep every successful charge ETMP returns on the success response" in {
       val charges = successfulChargesGen.sample.get
       val service = new EtmpSubmissionServiceImpl(FakeEtmpSubmissionClient(StcTransactionCreateProcessed(StcTransactionCreateProcessedBody(charges))))

@@ -1614,3 +1614,30 @@ submissionProcessingError.systemFailure.draft = Your submission is saved as a dr
 submissionProcessingError.validationFailure.draft = Your submission is saved as a draft. Contact HMRC to submit it again.
 submissionProcessingError.continueSubmission = Continue submission
 submissionProcessingError.goToDraft = Go to draft
+
+
+# STF single submission confirmation
+stfConfirmation.title = Submission confirmation
+stfConfirmation.section = Securities transfer (STF)
+stfConfirmation.totalToPay = Total to pay: {0}
+stfConfirmation.includes.taxAndPenalties = This amount includes the tax due, as well as any penalties and interest.
+stfConfirmation.includes.penalties = This amount includes penalties and interest.
+stfConfirmation.paymentDueBy = Payment due by: {0}
+stfConfirmation.submissionId.line = Submission ID: {0}
+stfConfirmation.transferReference.line = Transfer reference number: {0}
+stfConfirmation.transferReference.notIssued = Not issued yet
+stfConfirmation.afterPayment.a.p1 = Once payment has processed, a transfer reference number will be issued for your transfer, for example 1234567890.
+stfConfirmation.afterPayment.a.p2 = You can then download a digital confirmation of your submission containing details of your transfer, and use it to confirm the transfer has been reported to HMRC and the tax paid.
+stfConfirmation.afterPayment.c.p1 = Once payment has processed, a transfer reference number will be issued for the transfer, for example 1234567890.
+stfConfirmation.afterPayment.c.p2 = You can then download a digital confirmation of your submission containing details of your transfer, and use it to confirm it has been reported to HMRC and the tax paid.
+stfConfirmation.afterPayment.d = View your submission to download a digital confirmation, use it to confirm the transfer has been reported to HMRC.
+stfConfirmation.button.pay = Continue to payment
+stfConfirmation.viewSubmission = View submission
+stfConfirmation.processed.heading = Submission processed
+stfConfirmation.processed.panel = Your securities transfer confirmation is available to view
+stfConfirmation.processed.nextSteps = Next steps
+stfConfirmation.processed.link = View your securities transfer confirmation
+stfConfirmation.processed.nextSteps.p1 = and use it to confirm your transfer has been reported to HMRC.
+stfConfirmation.processed.details = Submission details
+stfConfirmation.submissionId = Submission ID
+stfConfirmation.submissionDate = Submission date
