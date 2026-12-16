@@ -87,8 +87,8 @@ object PartialFailureBannerViewModel {
     }
 
   /*
-   * Rows separated by commas with "and" before the last, and consecutive rows grouped as "first to last",
-   * for example 3, 6, 12, 14 to 27, 36 and 54
+   * Rows separated by commas with "and" before the last. Three or more consecutive rows are grouped as "first to last";
+   * a pair of consecutive rows is listed separately. For example 3, 6, 7, 12, 14 to 27, 36 and 54
    */
   def rowRanges(rows: Seq[RowNumber])(implicit messages: Messages): String = {
     val groups = rows.distinct.sorted.foldLeft(List.empty[(Int, Int)]) {
@@ -97,9 +97,9 @@ object PartialFailureBannerViewModel {
     }.reverse
 
     // Row numbers are passed as text, so messages doesn't add thousands separators (1003, not 1,003)
-    val parts = groups.map {
-      case (start, end) if start == end => start.toString
-      case (start, end)                 => messages("submissionDetails.partialFailure.rowRange", start.toString, end.toString)
+    val parts = groups.flatMap {
+      case (start, end) if end - start < 2 => (start to end).map(_.toString)
+      case (start, end)                    => Seq(messages("submissionDetails.partialFailure.rowRange", start.toString, end.toString))
     }
 
     parts match {
