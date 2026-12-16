@@ -100,6 +100,26 @@ class ConfirmationControllerSpec extends SpecBase with MockitoSugar with BeforeA
       }
     }
 
+    "must show the new confirmation page for an SH03 bulk submission" in {
+      val response = SubmissionCreateResponseSuccess(
+        submissionId, testUtrn, Seq("REF"), BigDecimal(10), LocalDate.of(2024, 12, 31), None,
+        charges = Seq(StcChargeSuccess(1, testUtrn, "desc", "REF", "STT", BigDecimal(10), "2024-12-31")),
+        submissionDate = Some(LocalDate.of(2024, 12, 1)))
+      when(mockTransactionResponseRepository.retrieve(any())).thenReturn(Future.successful(response))
+
+      val details = BulkConfirmationDetails(submissionId, LocalDate.of(2024, 12, 31), BigDecimal(10), None)
+      val answers = emptyUserAnswers.copy(journeyType = JourneyType.SH03).set(BulkConfirmationDetailsPage, details).success.value
+      val application = applicationBuilder(userAnswers = Some(answers))
+        .overrides(bind[TransactionResponseRepository].toInstance(mockTransactionResponseRepository))
+        .build()
+
+      running(application) {
+        val result = route(application, FakeRequest(GET, routes.ConfirmationController.onPageLoad().url)).value
+        status(result) mustEqual OK
+        contentAsString(result) must (include("Transfer reference numbers: Not issued yet") and include("each share purchase"))
+      }
+    }
+
     "must fall back to the original confirmation page for a bulk submission with no stored response yet" in {
       when(mockTransactionResponseRepository.retrieve(any())).thenReturn(Future.failed(new NoSuchElementException("Not found")))
 

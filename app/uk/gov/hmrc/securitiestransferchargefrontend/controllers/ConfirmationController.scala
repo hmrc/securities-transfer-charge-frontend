@@ -24,7 +24,7 @@ import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.{StcAuthEnrolledAction, StcDataRequiredAction, StcDataRetrievalAction}
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{ConfirmationViewModel, JourneyType, StfConfirmationState, StfConfirmationViewModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{ConfirmationViewModel, StfConfirmationState, StfConfirmationViewModel}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.BulkConfirmationDetails
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.BulkConfirmationDetailsPage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{SessionRepository, TransactionResponseRepository}
@@ -45,8 +45,8 @@ class ConfirmationController @Inject()(
                                         stfView: StfConfirmationView
                                       )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
-  // STF (single and bulk) and SH03 single have their own page: states A, C and D at /submission-confirmation, and state B
-  // (nothing to pay) at /submission-processed. SH03 bulk keeps the original page.
+  // STF and SH03, single and bulk, share one page: states A, C and D at /submission-confirmation, and state B
+  // (nothing to pay) at /submission-processed.
   def onPageLoad(): Action[AnyContent] = confirmation(processedPage = false)
 
   def onSubmissionProcessed(): Action[AnyContent] = confirmation(processedPage = true)
@@ -56,10 +56,7 @@ class ConfirmationController @Inject()(
       val userAnswers = request.userAnswers
       val isBulk      = userAnswers.get(BulkConfirmationDetailsPage).isDefined
 
-      // STF (single and bulk) and SH03 single use the new page. SH03 bulk keeps the original page for now.
-      if userAnswers.journeyType == JourneyType.STF || !isBulk then stf(processedPage, isBulk)
-      else if processedPage then Future.successful(Redirect(routes.JourneyRecoveryController.onPageLoad()))
-      else legacy
+      stf(processedPage, isBulk)
     }
 
   private def stf(processedPage: Boolean, isBulk: Boolean)(implicit request: StcDataRequest[AnyContent]): Future[Result] = {

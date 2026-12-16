@@ -153,5 +153,36 @@ class StfConfirmationViewSpec extends ViewBaseSpec {
         text must include("confirm the share purchase has been reported to HMRC.")
         text must not include "Payment due by"
       }
+  
+    "SH03 bulk" - {
+      def sh03Bulk(state: StfConfirmationState) =
+        render(model(state, isBulk = true, journeyType = JourneyType.SH03))
+
+      "uses the share buyback title" in {
+        sh03Bulk(TaxDueNoPenalties).title must include("Share buyback (SH03)")
+      }
+      "state A talks about each share purchase" in {
+        val text = sh03Bulk(TaxDueNoPenalties).select("main").text()
+        text must include("Transfer reference numbers: Not issued yet")
+        text must include("transfer reference numbers will be issued for each share purchase, for example 1234567890.")
+        text must include("containing details of each share purchase, and use it to confirm they have been reported to HMRC and the tax paid.")
+      }
+      "state B talks about the share purchases" in {
+        sh03Bulk(NoTaxDueNoPenalties).select("main").text() must include("and use it to confirm the share purchases have been reported to HMRC.")
+      }
+      "state C says penalties and interest without 'any'" in {
+        val text = sh03Bulk(TaxDueAndPenalties).select("main").text()
+        text must include("This amount includes the tax due, as well as penalties and interest.")
+        text must not include "as well as any penalties"
+        text must include("Transfer reference numbers: Not issued yet")
+      }
+      "state D has no transfer reference line" in {
+        val text = sh03Bulk(NoTaxDuePenaltiesDue).select("main").text()
+        text must include("This amount includes penalties and interest.")
+        text must include("confirm the share purchases have been reported to HMRC.")
+        text must not include "Transfer reference"
+        text must not include "Payment due by"
+      }
     }
+  }
 }

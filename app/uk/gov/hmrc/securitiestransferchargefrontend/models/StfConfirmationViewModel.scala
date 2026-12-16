@@ -47,11 +47,12 @@ final case class StfConfirmationViewModel(
   journeyType: JourneyType,
   isBulk: Boolean
 ) {
-  // Picks the wording: share buyback (SH03), bulk STF, or single STF (no suffix).
+  // Picks the wording: single or bulk share buyback (SH03), bulk STF, or single STF (no suffix).
   val wording: String = (journeyType, isBulk) match {
-    case (JourneyType.SH03, _) => ".sh03"
-    case (_, true)             => ".bulk"
-    case _                     => ""
+    case (JourneyType.SH03, true) => ".sh03.bulk"
+    case (JourneyType.SH03, _)    => ".sh03"
+    case (_, true)                => ".bulk"
+    case _                        => ""
   }
 }
 

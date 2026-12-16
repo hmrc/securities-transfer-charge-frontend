@@ -60,6 +60,11 @@ class StfConfirmationViewModelSpec extends SpecBase {
       vm.transferReference mustBe Some("1234567890")
       vm.wording mustBe ".sh03"
     }
+    "never exposes a transfer reference for an SH03 bulk submission" in {
+      val vm = StfConfirmationViewModel(response(0, 5))(JourneyType.SH03, isBulk = true)
+      vm.transferReference mustBe None
+      vm.wording mustBe ".sh03.bulk"
+    }
     "formats the total and dates" in {
       val vm = StfConfirmationViewModel(response(10, 0.10))(JourneyType.STF, isBulk = false)
       vm.totalToPay mustBe "£10.10"
