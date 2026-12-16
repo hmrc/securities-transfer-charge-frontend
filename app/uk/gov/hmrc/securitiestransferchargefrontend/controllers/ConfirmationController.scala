@@ -24,12 +24,12 @@ import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.{StcAuthEnrolledAction, StcDataRequiredAction, StcDataRetrievalAction}
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{ConfirmationViewModel, JourneyType, StfSingleConfirmationState, StfSingleConfirmationViewModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{ConfirmationViewModel, JourneyType, StfConfirmationState, StfConfirmationViewModel}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.BulkConfirmationDetails
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.BulkConfirmationDetailsPage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{SessionRepository, TransactionResponseRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.shared.ConfirmationView
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.stf.shared.StfSingleConfirmationView
+import uk.gov.hmrc.securitiestransferchargefrontend.views.html.stf.shared.StfConfirmationView
 
 import javax.inject.{Inject, Named}
 import scala.concurrent.{ExecutionContext, Future}
@@ -42,11 +42,11 @@ class ConfirmationController @Inject()(
                                         sessionRepository: SessionRepository,
                                         transactionResponseRepository: TransactionResponseRepository,
                                         view: ConfirmationView,
-                                        stfSingleView: StfSingleConfirmationView
+                                        stfView: StfConfirmationView
                                       )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
-  // STF single has its own page: states A, C and D at /submission-confirmation, and state B (nothing to pay)
-  // at /submission-processed. Everything else (SH03, bulk) keeps the original page.
+  // STF has its own page, for single and bulk: states A, C and D at /submission-confirmation, and state B
+  // (nothing to pay) at /submission-processed. SH03 keeps the original page.
   def onPageLoad(): Action[AnyContent] = confirmation(processedPage = false)
 
   def onSubmissionProcessed(): Action[AnyContent] = confirmation(processedPage = true)
@@ -54,29 +54,32 @@ class ConfirmationController @Inject()(
   private def confirmation(processedPage: Boolean): Action[AnyContent] =
     (stcAuthEnrolled andThen getData andThen requireData).async { implicit request =>
       val userAnswers = request.userAnswers
-      val isStfSingle = userAnswers.journeyType == JourneyType.STF && userAnswers.get(BulkConfirmationDetailsPage).isEmpty
+      val isBulk      = userAnswers.get(BulkConfirmationDetailsPage).isDefined
 
-      if isStfSingle then stfSingle(processedPage)
+      if userAnswers.journeyType == JourneyType.STF then stf(processedPage, isBulk)
       else if processedPage then Future.successful(Redirect(routes.JourneyRecoveryController.onPageLoad()))
       else legacy
     }
 
-  private def stfSingle(processedPage: Boolean)(implicit request: StcDataRequest[AnyContent]): Future[Result] = {
+  private def stf(processedPage: Boolean, isBulk: Boolean)(implicit request: StcDataRequest[AnyContent]): Future[Result] = {
     implicit val lang: Lang = messagesApi.preferred(request).lang
     val userAnswers = request.userAnswers
 
     transactionResponseRepository.retrieve(userAnswers.submissionId).map { response =>
-      val viewModel   = StfSingleConfirmationViewModel(response)
-      val isProcessed = viewModel.state == StfSingleConfirmationState.NoTaxDueNoPenalties
+      val viewModel   = StfConfirmationViewModel(response)(isBulk)
+      val isProcessed = viewModel.state == StfConfirmationState.NoTaxDueNoPenalties
 
       // The session is only cleared when the page is shown, so the redirect below still has the user answers.
       if isProcessed == processedPage then
         sessionRepository.clear(userAnswers.userId)
-        Ok(stfSingleView(viewModel))
+        Ok(stfView(viewModel))
       else if isProcessed then Redirect(routes.ConfirmationController.onSubmissionProcessed())
       else Redirect(routes.ConfirmationController.onPageLoad())
-    }.recover {
-      case _: NoSuchElementException => Redirect(routes.JourneyRecoveryController.onPageLoad())
+    }.recoverWith {
+      // A bulk submission is stored once ETMP has responded. Until the processing page waits for that, the
+      // response may not be there yet, so the original confirmation page is shown instead.
+      case _: NoSuchElementException if isBulk && !processedPage => legacy
+      case _: NoSuchElementException                             => Future.successful(Redirect(routes.JourneyRecoveryController.onPageLoad()))
     }
   }
 

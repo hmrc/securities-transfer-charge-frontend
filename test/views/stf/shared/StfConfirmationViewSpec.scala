@@ -19,24 +19,24 @@ package views.stf.shared
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.Application
-import uk.gov.hmrc.securitiestransferchargefrontend.models.StfSingleConfirmationState.*
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{StfSingleConfirmationState, StfSingleConfirmationViewModel}
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.stf.shared.StfSingleConfirmationView
+import uk.gov.hmrc.securitiestransferchargefrontend.models.StfConfirmationState.*
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{StfConfirmationState, StfConfirmationViewModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.views.html.stf.shared.StfConfirmationView
 import views.ViewBaseSpec
 
-class StfSingleConfirmationViewSpec extends ViewBaseSpec {
+class StfConfirmationViewSpec extends ViewBaseSpec {
 
   override def fakeApplication(): Application = applicationBuilder().build()
 
-  private val viewInstance = app.injector.instanceOf[StfSingleConfirmationView]
+  private val viewInstance = app.injector.instanceOf[StfConfirmationView]
 
-  private def model(state: StfSingleConfirmationState, utrn: Option[String] = None) =
-    StfSingleConfirmationViewModel(state, "STT-55434578", "£10.10", "23 June 2026", utrn, "1 June 2026")
+  private def model(state: StfConfirmationState, utrn: Option[String] = None, isBulk: Boolean = false) =
+    StfConfirmationViewModel(state, "STT-55434578", "£10.10", "23 June 2026", utrn, "1 June 2026", isBulk)
 
-  private def render(vm: StfSingleConfirmationViewModel): Document =
+  private def render(vm: StfConfirmationViewModel): Document =
     Jsoup.parse(viewInstance(vm)(fakeRequest, messages).body)
 
-  "StfSingleConfirmationView" - {
+  "StfConfirmationView" - {
 
     "state A" - {
       val doc = render(model(TaxDueNoPenalties))
@@ -98,4 +98,31 @@ class StfSingleConfirmationViewSpec extends ViewBaseSpec {
       }
     }
   }
-}
+
+    "bulk" - {
+      "state A uses the plural transfer reference wording" in {
+        val text = render(model(TaxDueNoPenalties, isBulk = true)).select("main").text()
+        text must include("Transfer reference numbers: Not issued yet")
+        text must include("transfer reference numbers will be issued for each transfer, for example 1234567890.")
+        text must include("containing details of each transfer, and use it to confirm they have been reported to HMRC and the tax paid.")
+      }
+      "state C says penalties and interest without 'any'" in {
+        val text = render(model(TaxDueAndPenalties, isBulk = true)).select("main").text()
+        text must include("This amount includes the tax due, as well as penalties and interest.")
+        text must not include "as well as any penalties"
+        text must include("Transfer reference numbers: Not issued yet")
+      }
+      "state D has no transfer reference line" in {
+        val text = render(model(NoTaxDuePenaltiesDue, isBulk = true)).select("main").text()
+        text must include("This amount includes penalties and interest.")
+        text must include("confirm the transfers have been reported to HMRC.")
+        text must not include "Transfer reference"
+        text must not include "Payment due by"
+      }
+      "state B refers to the transfers" in {
+        val doc = render(model(NoTaxDueNoPenalties, isBulk = true))
+        doc.select("main").text() must include("and use it to confirm the transfers have been reported to HMRC.")
+        doc.title must include("Securities Transfer (STF)")
+      }
+    }
+  }

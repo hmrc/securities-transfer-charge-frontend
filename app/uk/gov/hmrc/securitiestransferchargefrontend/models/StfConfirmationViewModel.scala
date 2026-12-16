@@ -23,49 +23,52 @@ import java.time.LocalDate
 import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
 import uk.gov.hmrc.securitiestransferchargefrontend.utils.DateTimeFormats
 
-enum StfSingleConfirmationState:
+enum StfConfirmationState:
   case TaxDueNoPenalties        // A
   case NoTaxDueNoPenalties      // B
   case TaxDueAndPenalties       // C
   case NoTaxDuePenaltiesDue     // D
 
-object StfSingleConfirmationState:
-  def from(taxDue: Boolean, penaltiesDue: Boolean): StfSingleConfirmationState =
+object StfConfirmationState:
+  def from(taxDue: Boolean, penaltiesDue: Boolean): StfConfirmationState =
     (taxDue, penaltiesDue) match
       case (true, false)  => TaxDueNoPenalties
       case (false, false) => NoTaxDueNoPenalties
       case (true, true)   => TaxDueAndPenalties
       case (false, true)  => NoTaxDuePenaltiesDue
 
-final case class StfSingleConfirmationViewModel(
-  state: StfSingleConfirmationState,
+final case class StfConfirmationViewModel(
+  state: StfConfirmationState,
   submissionId: String,
   totalToPay: String,
   paymentDueBy: String,
   transferReference: Option[String],
-  submissionDate: String
+  submissionDate: String,
+  isBulk: Boolean
 )
 
-object StfSingleConfirmationViewModel:
+object StfConfirmationViewModel:
 
   // Late filing and late payment penalties, and late payment interest. Any other charge is tax.
   private val penaltyChargeTypes = Set(ChargeType.lateFiling, ChargeType.latePayment, ChargeType.latePaymentInterest)
 
-  def stateFor(response: SubmissionCreateResponseSuccess): StfSingleConfirmationState =
+  def stateFor(response: SubmissionCreateResponseSuccess): StfConfirmationState =
     val (penalties, tax) = response.charges.partition(c => penaltyChargeTypes.contains(c.chargeType))
-    StfSingleConfirmationState.from(
+    StfConfirmationState.from(
       taxDue       = tax.map(_.chargeAmount).sum > 0,
       penaltiesDue = penalties.map(_.chargeAmount).sum > 0
     )
 
-  def apply(response: SubmissionCreateResponseSuccess)(using Lang): StfSingleConfirmationViewModel =
+  def apply(response: SubmissionCreateResponseSuccess)(isBulk: Boolean)(using Lang): StfConfirmationViewModel =
     val state = stateFor(response)
-    StfSingleConfirmationViewModel(
+    StfConfirmationViewModel(
       state             = state,
       submissionId      = response.submissionId.value,
       totalToPay        = CurrencyFormatter.currencyFormat(response.taxDue),
       paymentDueBy      = DateTimeFormats.formatDate(response.paymentDueBy),
-      // The transfer reference is only issued once there is no tax charge left to pay.
-      transferReference = Option.when(state == StfSingleConfirmationState.NoTaxDuePenaltiesDue)(response.utrn),
-      submissionDate    = DateTimeFormats.formatDate(response.submissionDate.getOrElse(LocalDate.now(DateTimeFormats.ukZoneId)))
+      // The transfer reference is only issued once there is no tax charge left to pay. A bulk submission has
+      // a reference for each transfer, so none is shown on this page.
+      transferReference = Option.when(!isBulk && state == StfConfirmationState.NoTaxDuePenaltiesDue)(response.utrn),
+      submissionDate    = DateTimeFormats.formatDate(response.submissionDate.getOrElse(LocalDate.now(DateTimeFormats.ukZoneId))),
+      isBulk            = isBulk
     )

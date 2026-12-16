@@ -18,14 +18,14 @@ package models
 
 import base.SpecBase
 import play.api.i18n.Lang
-import uk.gov.hmrc.securitiestransferchargefrontend.models.StfSingleConfirmationState.*
-import uk.gov.hmrc.securitiestransferchargefrontend.models.StfSingleConfirmationViewModel
+import uk.gov.hmrc.securitiestransferchargefrontend.models.StfConfirmationState.*
+import uk.gov.hmrc.securitiestransferchargefrontend.models.StfConfirmationViewModel
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.StcChargeSuccess
 import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
 
 import java.time.LocalDate
 
-class StfSingleConfirmationViewModelSpec extends SpecBase {
+class StfConfirmationViewModelSpec extends SpecBase {
 
   private given Lang = Lang("en")
 
@@ -37,20 +37,26 @@ class StfSingleConfirmationViewModelSpec extends SpecBase {
     SubmissionCreateResponseSuccess(submissionId, "1234567890", Seq("REF"), tax + penalties,
       LocalDate.of(2026, 6, 23), None, charges, Some(LocalDate.of(2026, 6, 1)))
 
-  "StfSingleConfirmationViewModel" - {
+  "StfConfirmationViewModel" - {
     "derives the state from tax and penalties" in {
-      StfSingleConfirmationViewModel(response(10, 0)).state mustBe TaxDueNoPenalties
-      StfSingleConfirmationViewModel(response(0, 0)).state mustBe NoTaxDueNoPenalties
-      StfSingleConfirmationViewModel(response(10, 5)).state mustBe TaxDueAndPenalties
-      StfSingleConfirmationViewModel(response(0, 5)).state mustBe NoTaxDuePenaltiesDue
+      StfConfirmationViewModel(response(10, 0))(isBulk = false).state mustBe TaxDueNoPenalties
+      StfConfirmationViewModel(response(0, 0))(isBulk = false).state mustBe NoTaxDueNoPenalties
+      StfConfirmationViewModel(response(10, 5))(isBulk = false).state mustBe TaxDueAndPenalties
+      StfConfirmationViewModel(response(0, 5))(isBulk = false).state mustBe NoTaxDuePenaltiesDue
     }
     "only exposes the transfer reference when no tax is due (state D)" in {
-      StfSingleConfirmationViewModel(response(10, 0)).transferReference mustBe None
-      StfSingleConfirmationViewModel(response(10, 5)).transferReference mustBe None
-      StfSingleConfirmationViewModel(response(0, 5)).transferReference mustBe Some("1234567890")
+      StfConfirmationViewModel(response(10, 0))(isBulk = false).transferReference mustBe None
+      StfConfirmationViewModel(response(10, 5))(isBulk = false).transferReference mustBe None
+      StfConfirmationViewModel(response(0, 5))(isBulk = false).transferReference mustBe Some("1234567890")
+    }
+    "never exposes a transfer reference for a bulk submission" in {
+      val vm = StfConfirmationViewModel(response(0, 5))(isBulk = true)
+      vm.state mustBe NoTaxDuePenaltiesDue
+      vm.transferReference mustBe None
+      vm.isBulk mustBe true
     }
     "formats the total and dates" in {
-      val vm = StfSingleConfirmationViewModel(response(10, 0.10))
+      val vm = StfConfirmationViewModel(response(10, 0.10))(isBulk = false)
       vm.totalToPay mustBe "£10.10"
       vm.paymentDueBy mustBe "23 June 2026"
       vm.submissionDate mustBe "1 June 2026"

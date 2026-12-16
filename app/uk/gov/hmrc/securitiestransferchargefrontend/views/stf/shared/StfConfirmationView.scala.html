@@ -14,8 +14,8 @@
  * limitations under the License.
  *@
 
-@import uk.gov.hmrc.securitiestransferchargefrontend.models.StfSingleConfirmationViewModel
-@import uk.gov.hmrc.securitiestransferchargefrontend.models.StfSingleConfirmationState.*
+@import uk.gov.hmrc.securitiestransferchargefrontend.models.StfConfirmationViewModel
+@import uk.gov.hmrc.securitiestransferchargefrontend.models.StfConfirmationState.*
 @import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.routes
 @import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
 @import uk.gov.hmrc.govukfrontend.views.html.components._
@@ -27,11 +27,13 @@
     govukSummaryList: GovukSummaryList
 )
 
-@(viewModel: StfSingleConfirmationViewModel)(implicit request: Request[_], messages: Messages)
+@(viewModel: StfConfirmationViewModel)(implicit request: Request[_], messages: Messages)
+
+@bulkSuffix = @{ if(viewModel.isBulk) ".bulk" else "" }
 
 @viewSubmissionUrl = @{ dashboardRoutes.SubmissionDetailsController.onPageLoad(viewModel.submissionId).url }
 
-@layout(pageTitle = titleNoForm(messages("stfConfirmation.title"), Some("stfConfirmation.section")), showBackLink = false) {
+@layout(pageTitle = titleNoForm(messages("stfConfirmation.title"), Some(if(viewModel.isBulk) "stfConfirmation.section.bulk" else "stfConfirmation.section")), showBackLink = false) {
 
     @if(viewModel.state == NoTaxDueNoPenalties) {
 
@@ -44,7 +46,7 @@
 
         <p class="govuk-body">
             <a id="view-transfer-confirmation" class="govuk-link" href="#">@messages("stfConfirmation.processed.link")</a>
-            @messages("stfConfirmation.processed.nextSteps.p1")
+            @messages("stfConfirmation.processed.nextSteps.p1" + bulkSuffix)
         </p>
 
         <h2 class="govuk-heading-m">@messages("stfConfirmation.processed.details")</h2>
@@ -73,7 +75,7 @@
         <h1 class="govuk-heading-l">@messages("stfConfirmation.totalToPay", viewModel.totalToPay)</h1>
 
         @if(viewModel.state == TaxDueAndPenalties) {
-            <p class="govuk-body">@messages("stfConfirmation.includes.taxAndPenalties")</p>
+            <p class="govuk-body">@messages("stfConfirmation.includes.taxAndPenalties" + bulkSuffix)</p>
         }
         @if(viewModel.state == NoTaxDuePenaltiesDue) {
             <p class="govuk-body">@messages("stfConfirmation.includes.penalties")</p>
@@ -85,22 +87,24 @@
 
         <p class="govuk-body">@messages("stfConfirmation.submissionId.line", viewModel.submissionId)</p>
 
-        <p class="govuk-body">
-            @messages("stfConfirmation.transferReference.line",
-                viewModel.transferReference.getOrElse(messages("stfConfirmation.transferReference.notIssued")))
-        </p>
+        @if(!viewModel.isBulk || viewModel.state != NoTaxDuePenaltiesDue) {
+            <p class="govuk-body">
+                @messages("stfConfirmation.transferReference.line" + bulkSuffix,
+                    viewModel.transferReference.getOrElse(messages("stfConfirmation.transferReference.notIssued")))
+            </p>
+        }
 
         @viewModel.state match {
             case TaxDueAndPenalties => {
-                <p class="govuk-body">@messages("stfConfirmation.afterPayment.c.p1")</p>
-                <p class="govuk-body">@messages("stfConfirmation.afterPayment.c.p2")</p>
+                <p class="govuk-body">@messages("stfConfirmation.afterPayment.c.p1" + bulkSuffix)</p>
+                <p class="govuk-body">@messages("stfConfirmation.afterPayment.c.p2" + bulkSuffix)</p>
             }
             case TaxDueNoPenalties => {
-                <p class="govuk-body">@messages("stfConfirmation.afterPayment.a.p1")</p>
-                <p class="govuk-body">@messages("stfConfirmation.afterPayment.a.p2")</p>
+                <p class="govuk-body">@messages("stfConfirmation.afterPayment.a.p1" + bulkSuffix)</p>
+                <p class="govuk-body">@messages("stfConfirmation.afterPayment.a.p2" + bulkSuffix)</p>
             }
             case _ => {
-                <p class="govuk-body">@messages("stfConfirmation.afterPayment.d")</p>
+                <p class="govuk-body">@messages("stfConfirmation.afterPayment.d" + bulkSuffix)</p>
             }
         }
 

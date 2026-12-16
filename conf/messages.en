@@ -1641,3 +1641,14 @@ stfConfirmation.processed.nextSteps.p1 = and use it to confirm your transfer has
 stfConfirmation.processed.details = Submission details
 stfConfirmation.submissionId = Submission ID
 stfConfirmation.submissionDate = Submission date
+
+# STF bulk submission confirmation (differences from the single version)
+stfConfirmation.section.bulk = Securities Transfer (STF)
+stfConfirmation.includes.taxAndPenalties.bulk = This amount includes the tax due, as well as penalties and interest.
+stfConfirmation.transferReference.line.bulk = Transfer reference numbers: {0}
+stfConfirmation.afterPayment.a.p1.bulk = Once payment has processed, transfer reference numbers will be issued for each transfer, for example 1234567890.
+stfConfirmation.afterPayment.a.p2.bulk = You can then download a digital confirmation of your submission containing details of each transfer, and use it to confirm they have been reported to HMRC and the tax paid.
+stfConfirmation.afterPayment.c.p1.bulk = Once payment has processed, transfer reference numbers will be issued for each transfer, for example 1234567890.
+stfConfirmation.afterPayment.c.p2.bulk = You can then download a digital confirmation of your submission containing details of each transfer, and use it to confirm they have been reported to HMRC and the tax paid.
+stfConfirmation.afterPayment.d.bulk = View your submission to download a digital confirmation, use it to confirm the transfers have been reported to HMRC.
+stfConfirmation.processed.nextSteps.p1.bulk = and use it to confirm the transfers have been reported to HMRC.
