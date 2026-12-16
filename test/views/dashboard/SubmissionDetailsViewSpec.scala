@@ -344,7 +344,7 @@ class SubmissionDetailsViewSpec extends ViewBaseSpec {
     "must show the banner content (AC1)" in {
       bannerElement.select(".govuk-body").eachText().asScala.toList mustBe List(
         "Fifteen of 30 transfers in transfers.xlsx were not processed correctly. The rest have been submitted.",
-        "The affected rows are: 3, 6, 12 and 14 to 25",
+        "The affected rows are: 3, 6, 12 and 14 to 25.",
         "You will need to create a new submission and upload the affected rows in a separate file.",
         "This message will automatically disappear in 25 days."
       )

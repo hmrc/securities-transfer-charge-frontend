@@ -68,8 +68,17 @@ class PartialFailureBannerViewModelSpec extends SpecBase with GuiceOneAppPerSuit
       rowRanges(Seq(3, 9)) mustBe "3 and 9"
     }
 
-    "must group two consecutive rows as a range" in {
-      rowRanges(Seq(3, 4, 9)) mustBe "3 to 4 and 9"
+    "must list a pair of consecutive rows separately, not as a range" in {
+      rowRanges(Seq(3, 4, 9)) mustBe "3, 4 and 9"
+      rowRanges(Seq(1, 2, 50, 99, 100)) mustBe "1, 2, 50, 99 and 100"
+    }
+
+    "must group three consecutive rows as a range" in {
+      rowRanges(Seq(3, 4, 5, 9)) mustBe "3 to 5 and 9"
+    }
+
+    "must list a pair at the end separately after a range" in {
+      rowRanges(Seq(4) ++ (11 to 14) ++ (17 to 20) ++ Seq(22, 23)) mustBe "4, 11 to 14, 17 to 20, 22 and 23"
     }
 
     "must show one range when every row is consecutive" in {
@@ -99,7 +108,7 @@ class PartialFailureBannerViewModelSpec extends SpecBase with GuiceOneAppPerSuit
       val banner = PartialFailureBannerViewModel.build(status(JourneyType.STF, Seq(3, 5, 9)), AffinityGroup.Organisation, fiveDaysLater, 30).value
 
       banner.summary mustBe "Three of 30 transfers in transfers.xlsx were not processed correctly. The rest have been submitted."
-      banner.affectedRows mustBe "The affected rows are: 3, 5 and 9"
+      banner.affectedRows mustBe "The affected rows are: 3, 5 and 9."
       banner.deletion mustBe InDays(25)
       banner.disappears mustBe "This message will automatically disappear in 25 days."
     }
