@@ -16,7 +16,14 @@
 
 package controllers.stf.shared
 
+import base.Fixtures.{testCredentialId, testSubscriptionId}
 import base.SpecBase
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.{times, verify, verifyNoInteractions}
+import org.scalatestplus.mockito.MockitoSugar
+import play.api.inject.bind
+import play.api.libs.json.Json
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.auth.core.AffinityGroup
@@ -24,9 +31,12 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.route
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.routes as individualRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.organisations.routes as orgRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.routes as stfSharedRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.AuditModel
+import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.AuditType.Stf
+import uk.gov.hmrc.securitiestransferchargefrontend.services.AuditService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.stf.shared.BeforeYouStartView
 
-class BeforeYouStartControllerSpec extends SpecBase {
+class BeforeYouStartControllerSpec extends SpecBase with MockitoSugar {
 
   private lazy val onPageLoadRoute = stfSharedRoutes.BeforeYouStartController.onPageLoad().url
   private lazy val onSubmitRoute   = stfSharedRoutes.BeforeYouStartController.onSubmit().url
@@ -46,7 +56,10 @@ class BeforeYouStartControllerSpec extends SpecBase {
 
         "must return OK and the correct view for a GET" in {
 
-          val application = applicationBuilder(affinityGroup = affinityGroup).build()
+          val mockAuditService = mock[AuditService]
+          val application = applicationBuilder(affinityGroup = affinityGroup)
+            .overrides(bind[AuditService].toInstance(mockAuditService))
+            .build()
 
           running(application) {
             val request = FakeRequest(GET, onPageLoadRoute)
@@ -55,6 +68,7 @@ class BeforeYouStartControllerSpec extends SpecBase {
 
             status(result) mustEqual OK
             contentAsString(result) mustEqual view(affinityKey)(request, messages(application)).toString
+            verifyNoInteractions(mockAuditService)
           }
         }
 
@@ -68,6 +82,32 @@ class BeforeYouStartControllerSpec extends SpecBase {
 
             status(result) mustEqual SEE_OTHER
             redirectLocation(result).value mustEqual howManyTransfersUrl()
+          }
+        }
+
+        "must send a single StockTransferFormStatus Start audit event on submit" in {
+
+          val mockAuditService = mock[AuditService]
+          val application = applicationBuilder(affinityGroup = affinityGroup)
+            .overrides(bind[AuditService].toInstance(mockAuditService))
+            .build()
+
+          running(application) {
+            val request = FakeRequest(POST, onSubmitRoute)
+            val result  = route(application, request).value
+
+            status(result) mustEqual SEE_OTHER
+
+            val auditCaptor = ArgumentCaptor.forClass(classOf[AuditModel])
+            verify(mockAuditService, times(1)).audit(auditCaptor.capture())(any())
+
+            auditCaptor.getValue.auditType mustEqual Stf.value
+            auditCaptor.getValue.detail mustEqual Json.obj(
+              "journeyStatus"  -> "Start",
+              "subscriptionId" -> testSubscriptionId,
+              "affinityGroup"  -> affinityGroup.toString,
+              "credentialId"   -> testCredentialId
+            )
           }
         }
       }

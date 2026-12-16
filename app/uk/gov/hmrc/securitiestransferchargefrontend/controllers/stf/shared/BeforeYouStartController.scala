@@ -24,6 +24,10 @@ import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.agents.routes as agentRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.routes as individualRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.organisations.routes as orgRoutes
+import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.AuditModel
+import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.AuditType.Stf
+import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.JourneyStatus.StartSubmission
+import uk.gov.hmrc.securitiestransferchargefrontend.services.AuditService
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.stf.shared.BeforeYouStartView
 
 import javax.inject.{Inject, Named}
@@ -32,7 +36,8 @@ class BeforeYouStartController @Inject()(
                                           override val messagesApi: MessagesApi,
                                           @Named("any") stcAuthEnrolled: StcAuthEnrolledAction,
                                           val controllerComponents: MessagesControllerComponents,
-                                          view: BeforeYouStartView
+                                          view: BeforeYouStartView,
+                                          auditService: AuditService
                                         ) extends FrontendBaseController with I18nSupport {
 
   def onPageLoad(): Action[AnyContent] = stcAuthEnrolled { implicit request =>
@@ -40,6 +45,7 @@ class BeforeYouStartController @Inject()(
   }
 
   def onSubmit(): Action[AnyContent] = stcAuthEnrolled { implicit request =>
+    auditService.audit(AuditModel(StartSubmission, request.subscriptionId, request.affinityGroup, request.credentialId, None, Stf))
     Redirect(BeforeYouStartController.nextPage(request.affinityGroup))
   }
 }
