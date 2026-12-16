@@ -26,7 +26,7 @@ import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.StfConfirmationViewModel
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, StfConfirmationViewModel}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{BulkConfirmationDetails, StcChargeSuccess}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.BulkConfirmationDetailsPage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.TransactionResponseRepository
@@ -73,7 +73,7 @@ class ConfirmationControllerSpec extends SpecBase with MockitoSugar with BeforeA
         val view = application.injector.instanceOf[StfConfirmationView]
         val result = route(application, request).value
 
-        val viewModel = StfConfirmationViewModel(responseSuccess)(isBulk = false)
+        val viewModel = StfConfirmationViewModel(responseSuccess)(JourneyType.STF, isBulk = false)
 
         status(result) mustEqual OK
         contentAsString(result) mustEqual view(viewModel)(request, messages(application)).toString
@@ -113,6 +113,25 @@ class ConfirmationControllerSpec extends SpecBase with MockitoSugar with BeforeA
         val result = route(application, FakeRequest(GET, routes.ConfirmationController.onPageLoad().url)).value
         status(result) mustEqual OK
         contentAsString(result) must include("Submission confirmation")
+      }
+    }
+
+    "must show the new confirmation page for an SH03 single submission" in {
+      val response = SubmissionCreateResponseSuccess(
+        submissionId, testUtrn, Seq("REF"), BigDecimal(10), LocalDate.of(2024, 12, 31), None,
+        charges = Seq(StcChargeSuccess(1, testUtrn, "desc", "REF", "STT", BigDecimal(10), "2024-12-31")),
+        submissionDate = Some(LocalDate.of(2024, 12, 1)))
+      when(mockTransactionResponseRepository.retrieve(any())).thenReturn(Future.successful(response))
+
+      val answers = emptyUserAnswers.copy(journeyType = JourneyType.SH03)
+      val application = applicationBuilder(userAnswers = Some(answers))
+        .overrides(bind[TransactionResponseRepository].toInstance(mockTransactionResponseRepository))
+        .build()
+
+      running(application) {
+        val result = route(application, FakeRequest(GET, routes.ConfirmationController.onPageLoad().url)).value
+        status(result) mustEqual OK
+        contentAsString(result) must (include("Total to pay") and include("share purchase"))
       }
     }
 

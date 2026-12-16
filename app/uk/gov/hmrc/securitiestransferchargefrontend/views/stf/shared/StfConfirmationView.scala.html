@@ -29,11 +29,11 @@
 
 @(viewModel: StfConfirmationViewModel)(implicit request: Request[_], messages: Messages)
 
-@bulkSuffix = @{ if(viewModel.isBulk) ".bulk" else "" }
+@bulkSuffix = @{ viewModel.wording }
 
 @viewSubmissionUrl = @{ dashboardRoutes.SubmissionDetailsController.onPageLoad(viewModel.submissionId).url }
 
-@layout(pageTitle = titleNoForm(messages("stfConfirmation.title"), Some(if(viewModel.isBulk) "stfConfirmation.section.bulk" else "stfConfirmation.section")), showBackLink = false) {
+@layout(pageTitle = titleNoForm(messages("stfConfirmation.title"), Some("stfConfirmation.section" + bulkSuffix)), showBackLink = false) {
 
     @if(viewModel.state == NoTaxDueNoPenalties) {
 

@@ -44,8 +44,16 @@ final case class StfConfirmationViewModel(
   paymentDueBy: String,
   transferReference: Option[String],
   submissionDate: String,
+  journeyType: JourneyType,
   isBulk: Boolean
-)
+) {
+  // Picks the wording: share buyback (SH03), bulk STF, or single STF (no suffix).
+  val wording: String = (journeyType, isBulk) match {
+    case (JourneyType.SH03, _) => ".sh03"
+    case (_, true)             => ".bulk"
+    case _                     => ""
+  }
+}
 
 object StfConfirmationViewModel:
 
@@ -59,7 +67,7 @@ object StfConfirmationViewModel:
       penaltiesDue = penalties.map(_.chargeAmount).sum > 0
     )
 
-  def apply(response: SubmissionCreateResponseSuccess)(isBulk: Boolean)(using Lang): StfConfirmationViewModel =
+  def apply(response: SubmissionCreateResponseSuccess)(journeyType: JourneyType, isBulk: Boolean)(using Lang): StfConfirmationViewModel =
     val state = stateFor(response)
     StfConfirmationViewModel(
       state             = state,
@@ -70,5 +78,6 @@ object StfConfirmationViewModel:
       // a reference for each transfer, so none is shown on this page.
       transferReference = Option.when(!isBulk && state == StfConfirmationState.NoTaxDuePenaltiesDue)(response.utrn),
       submissionDate    = DateTimeFormats.formatDate(response.submissionDate.getOrElse(LocalDate.now(DateTimeFormats.ukZoneId))),
+      journeyType       = journeyType,
       isBulk            = isBulk
     )

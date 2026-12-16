@@ -45,8 +45,8 @@ class ConfirmationController @Inject()(
                                         stfView: StfConfirmationView
                                       )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
-  // STF has its own page, for single and bulk: states A, C and D at /submission-confirmation, and state B
-  // (nothing to pay) at /submission-processed. SH03 keeps the original page.
+  // STF (single and bulk) and SH03 single have their own page: states A, C and D at /submission-confirmation, and state B
+  // (nothing to pay) at /submission-processed. SH03 bulk keeps the original page.
   def onPageLoad(): Action[AnyContent] = confirmation(processedPage = false)
 
   def onSubmissionProcessed(): Action[AnyContent] = confirmation(processedPage = true)
@@ -56,7 +56,8 @@ class ConfirmationController @Inject()(
       val userAnswers = request.userAnswers
       val isBulk      = userAnswers.get(BulkConfirmationDetailsPage).isDefined
 
-      if userAnswers.journeyType == JourneyType.STF then stf(processedPage, isBulk)
+      // STF (single and bulk) and SH03 single use the new page. SH03 bulk keeps the original page for now.
+      if userAnswers.journeyType == JourneyType.STF || !isBulk then stf(processedPage, isBulk)
       else if processedPage then Future.successful(Redirect(routes.JourneyRecoveryController.onPageLoad()))
       else legacy
     }
@@ -66,7 +67,7 @@ class ConfirmationController @Inject()(
     val userAnswers = request.userAnswers
 
     transactionResponseRepository.retrieve(userAnswers.submissionId).map { response =>
-      val viewModel   = StfConfirmationViewModel(response)(isBulk)
+      val viewModel   = StfConfirmationViewModel(response)(userAnswers.journeyType, isBulk)
       val isProcessed = viewModel.state == StfConfirmationState.NoTaxDueNoPenalties
 
       // The session is only cleared when the page is shown, so the redirect below still has the user answers.

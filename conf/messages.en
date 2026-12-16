@@ -1652,3 +1652,14 @@ stfConfirmation.afterPayment.c.p1.bulk = Once payment has processed, transfer re
 stfConfirmation.afterPayment.c.p2.bulk = You can then download a digital confirmation of your submission containing details of each transfer, and use it to confirm they have been reported to HMRC and the tax paid.
 stfConfirmation.afterPayment.d.bulk = View your submission to download a digital confirmation, use it to confirm the transfers have been reported to HMRC.
 stfConfirmation.processed.nextSteps.p1.bulk = and use it to confirm the transfers have been reported to HMRC.
+
+# SH03 single submission confirmation (differences from the STF single version)
+stfConfirmation.section.sh03 = Share buyback (SH03)
+stfConfirmation.afterPayment.a.p1.sh03 = Once payment has processed, a transfer reference number will be issued for the share purchase, for example 1234567890.
+stfConfirmation.afterPayment.a.p2.sh03 = You can then download a digital confirmation of your submission containing details of your share purchase, and use it to confirm the share purchase has been reported to HMRC and the tax paid.
+stfConfirmation.afterPayment.c.p1.sh03 = Once payment has processed, a transfer reference number will be issued for the share purchase, for example 1234567890.
+stfConfirmation.afterPayment.c.p2.sh03 = You can then download a digital confirmation of your submission containing details of your share purchase, and use it to confirm the share purchase has been reported to HMRC and the tax paid.
+stfConfirmation.afterPayment.d.sh03 = View your submission to download a digital confirmation, use it to confirm the share purchase has been reported to HMRC.
+stfConfirmation.processed.nextSteps.p1.sh03 = and use it to confirm the share purchase has been reported to HMRC.
+stfConfirmation.includes.taxAndPenalties.sh03 = This amount includes the tax due, as well as any penalties and interest.
+stfConfirmation.transferReference.line.sh03 = Transfer reference number: {0}

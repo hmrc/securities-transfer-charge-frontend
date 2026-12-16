@@ -20,7 +20,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.Application
 import uk.gov.hmrc.securitiestransferchargefrontend.models.StfConfirmationState.*
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{StfConfirmationState, StfConfirmationViewModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, StfConfirmationState, StfConfirmationViewModel}
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.stf.shared.StfConfirmationView
 import views.ViewBaseSpec
 
@@ -30,8 +30,8 @@ class StfConfirmationViewSpec extends ViewBaseSpec {
 
   private val viewInstance = app.injector.instanceOf[StfConfirmationView]
 
-  private def model(state: StfConfirmationState, utrn: Option[String] = None, isBulk: Boolean = false) =
-    StfConfirmationViewModel(state, "STT-55434578", "£10.10", "23 June 2026", utrn, "1 June 2026", isBulk)
+  private def model(state: StfConfirmationState, utrn: Option[String] = None, isBulk: Boolean = false, journeyType: JourneyType = JourneyType.STF) =
+    StfConfirmationViewModel(state, "STT-55434578", "£10.10", "23 June 2026", utrn, "1 June 2026", journeyType, isBulk)
 
   private def render(vm: StfConfirmationViewModel): Document =
     Jsoup.parse(viewInstance(vm)(fakeRequest, messages).body)
@@ -125,4 +125,33 @@ class StfConfirmationViewSpec extends ViewBaseSpec {
         doc.title must include("Securities Transfer (STF)")
       }
     }
-  }
+
+    "SH03 single" - {
+      def sh03(state: StfConfirmationState, utrn: Option[String] = None) =
+        render(model(state, utrn, journeyType = JourneyType.SH03))
+
+      "uses the share buyback title" in {
+        sh03(TaxDueNoPenalties).title must include("Share buyback (SH03)")
+      }
+      "state A talks about the share purchase" in {
+        val text = sh03(TaxDueNoPenalties).select("main").text()
+        text must include("Transfer reference number: Not issued yet")
+        text must include("a transfer reference number will be issued for the share purchase, for example 1234567890.")
+        text must include("containing details of your share purchase, and use it to confirm the share purchase has been reported to HMRC and the tax paid.")
+      }
+      "state B talks about the share purchase" in {
+        sh03(NoTaxDueNoPenalties).select("main").text() must include("and use it to confirm the share purchase has been reported to HMRC.")
+      }
+      "state C keeps the 'any penalties' wording" in {
+        val text = sh03(TaxDueAndPenalties).select("main").text()
+        text must include("This amount includes the tax due, as well as any penalties and interest.")
+        text must include("Transfer reference number: Not issued yet")
+      }
+      "state D shows the transfer reference and the share purchase wording" in {
+        val text = sh03(NoTaxDuePenaltiesDue, Some("1234567890")).select("main").text()
+        text must include("Transfer reference number: 1234567890")
+        text must include("confirm the share purchase has been reported to HMRC.")
+        text must not include "Payment due by"
+      }
+    }
+}
