@@ -24,7 +24,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.models.JourneyType
 import uk.gov.hmrc.securitiestransferchargefrontend.models.audit.BulkUploadProcessedAuditModel
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.{FileParseError, StcFileValidationResponse}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.upscan.{FileUpload, UpscanJourneyStatus}
-import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.upscan.UpscanJourneyStatus.{Completed, EmptyFile, FormatingErrors, InvalidTemplate, Processing, RowLimitExceeded, TooManyErrors, UpscanDownloadError}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.upscan.UpscanJourneyStatus.{Completed, EmptyFile, FormatingErrors, InvalidTemplate, Processing, Ready, RowLimitExceeded, TooManyErrors, UpscanDownloadError}
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{ParsedStcRowsRepository, UpscanJourneyRepository, ValidationErrorRepository}
 import uk.gov.hmrc.securitiestransferchargefrontend.services.AuditService
 import uk.gov.hmrc.securitiestransferchargefrontend.services.fileupload.StcUpscanProcessingService
@@ -32,6 +32,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.services.fileupload.StcUpsca
 import play.api.Logging
 import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
+import scala.util.control.NonFatal
 
 @Singleton
 class ProcessingService @Inject()(
@@ -77,66 +78,76 @@ class ProcessingService @Inject()(
         numberOfEntries = numberOfEntries
       )
 
-    upscanJourneyRepository.updateStatus(reference, Processing).flatMap { _ =>
+    upscanJourneyRepository.updateStatusIf(reference, Ready, Processing).flatMap {
+      case false =>
+        logger.info(s"Bulk upload $reference is no longer Ready, so another request is already processing it")
+        Future.unit
 
-      stcUpscanProcessingService.process(fileUpload, affinityKey, journeyType).flatMap {
+      case true =>
+        Future.delegate(stcUpscanProcessingService.process(fileUpload, affinityKey, journeyType)).flatMap {
 
-        case Left((FileParseError.RowLimitExceeded(actual, max), validationTime)) =>
-          auditService.audit(auditBulkUploadFailure(
-            fileValidationTime = validationTime,
-            errorType = s"rowLimitExceeded - $actual total rows, but only $max allowed",
-            volume = "0"))
-          upscanJourneyRepository.updateStatus(reference, RowLimitExceeded)
+          case Left((FileParseError.RowLimitExceeded(actual, max), validationTime)) =>
+            auditService.audit(auditBulkUploadFailure(
+              fileValidationTime = validationTime,
+              errorType = s"rowLimitExceeded - $actual total rows, but only $max allowed",
+              volume = "0"))
+            upscanJourneyRepository.updateStatus(reference, RowLimitExceeded)
 
-        case Left((FileParseError.EmptyFile, validationTime)) =>
-          auditService.audit(auditBulkUploadFailure(fileValidationTime = validationTime, errorType = "emptyFile", volume = "0"))
-          upscanJourneyRepository.updateStatus(reference, EmptyFile)
+          case Left((FileParseError.EmptyFile, validationTime)) =>
+            auditService.audit(auditBulkUploadFailure(fileValidationTime = validationTime, errorType = "emptyFile", volume = "0"))
+            upscanJourneyRepository.updateStatus(reference, EmptyFile)
 
-        case Left((FileParseError.InvalidTemplate, validationTime)) =>
-          auditService.audit(auditBulkUploadFailure(fileValidationTime = validationTime, errorType = "invalidFileTemplate", volume = "0"))
-          upscanJourneyRepository.updateStatus(reference, InvalidTemplate)
+          case Left((FileParseError.InvalidTemplate, validationTime)) =>
+            auditService.audit(auditBulkUploadFailure(fileValidationTime = validationTime, errorType = "invalidFileTemplate", volume = "0"))
+            upscanJourneyRepository.updateStatus(reference, InvalidTemplate)
 
-        case Left((_: FileParseError, validationTime)) =>
-          auditService.audit(auditBulkUploadFailure(fileValidationTime = validationTime, errorType = "fileParsingError", volume = "0"))
-          upscanJourneyRepository.updateStatus(reference, UpscanJourneyStatus.FileParseError)
+          case Left((_: FileParseError, validationTime)) =>
+            auditService.audit(auditBulkUploadFailure(fileValidationTime = validationTime, errorType = "fileParsingError", volume = "0"))
+            upscanJourneyRepository.updateStatus(reference, UpscanJourneyStatus.FileParseError)
 
-        case Right((validationResponse, validationTime)) if validationResponse.tooManyBlockingErrors =>
-          auditService.audit(auditBulkUploadFailure(fileValidationTime = validationTime, errorType = "multiple", volume = "moreThan25"))
-          upscanJourneyRepository.updateStatus(reference, TooManyErrors)
+          case Right((validationResponse, validationTime)) if validationResponse.tooManyBlockingErrors =>
+            auditService.audit(auditBulkUploadFailure(fileValidationTime = validationTime, errorType = "multiple", volume = "moreThan25"))
+            upscanJourneyRepository.updateStatus(reference, TooManyErrors)
 
-        case Right((validationResponse, validationTime)) if validationResponse.hasBlockingErrors =>
-          val numOfBlockingErrors = validationResponse.blockingErrors.size
-          val errorType = numOfBlockingErrors match {
-            case 1 => constructErrorTypeString(validationResponse)
-            case _ => "multiple"
-          }
+          case Right((validationResponse, validationTime)) if validationResponse.hasBlockingErrors =>
+            val numOfBlockingErrors = validationResponse.blockingErrors.size
+            val errorType = numOfBlockingErrors match {
+              case 1 => constructErrorTypeString(validationResponse)
+              case _ => "multiple"
+            }
 
-          for {
-            _ <- validationErrorRepository.save(reference, validationResponse.blockingErrors)
-            _ <- upscanJourneyRepository.updateStatus(reference, FormatingErrors)
-          } yield auditService.audit(auditBulkUploadFailure(fileValidationTime = validationTime, errorType = errorType, volume = numOfBlockingErrors.toString))
+            for {
+              _ <- validationErrorRepository.save(reference, validationResponse.blockingErrors)
+              _ <- upscanJourneyRepository.updateStatus(reference, FormatingErrors)
+            } yield auditService.audit(auditBulkUploadFailure(fileValidationTime = validationTime, errorType = errorType, volume = numOfBlockingErrors.toString))
 
-        case Right((stcFileValidationResponse, validationTime)) =>
-          for {
-            _ <- parsedStcRowsRepository.save(reference, stcFileValidationResponse.validRows, fileName)
-            _ <- subscriptionConnector.getAndStoreSubscription(request.subscriptionId)
-            _ <- upscanJourneyRepository.updateStatus(reference, Completed)
-          } yield auditService.audit(auditBulkUploadSuccess(fileValidationTime = validationTime, numberOfEntries = stcFileValidationResponse.rows.size))
+          case Right((stcFileValidationResponse, validationTime)) =>
+            for {
+              _ <- parsedStcRowsRepository.save(reference, stcFileValidationResponse.validRows, fileName)
+              _ <- subscriptionConnector.getAndStoreSubscription(request.subscriptionId)
+              _ <- upscanJourneyRepository.updateStatus(reference, Completed)
+            } yield auditService.audit(auditBulkUploadSuccess(fileValidationTime = validationTime, numberOfEntries = stcFileValidationResponse.rows.size))
 
-      }.recoverWith {
-        case _: UpscanDownloadException =>
-          upscanJourneyRepository.updateStatus(reference, UpscanDownloadError)
+        }.recoverWith {
+          case _: UpscanDownloadException =>
+            upscanJourneyRepository.updateStatus(reference, UpscanDownloadError)
 
-        // The reliefs are needed to check the file, and the submissions service could not supply them.
-        // Show the same "upload failed, try again" page as a download failure, and audit it.
-        case e: ReliefsUnavailableException =>
-          logger.warn(s"Bulk upload $reference could not be processed because reliefs are unavailable", e)
-          auditService.audit(auditBulkUploadFailure(
-            fileValidationTime = 0L,
-            errorType = "reliefsUnavailable",
-            volume = "0"))
-          upscanJourneyRepository.updateStatus(reference, UpscanDownloadError)
-      }
+          case e: ReliefsUnavailableException =>
+            logger.warn(s"Bulk upload $reference could not be processed because reliefs are unavailable", e)
+            auditService.audit(auditBulkUploadFailure(
+              fileValidationTime = 0L,
+              errorType = "reliefsUnavailable",
+              volume = "0"))
+            upscanJourneyRepository.updateStatus(reference, UpscanDownloadError)
+
+          case NonFatal(e) =>
+            logger.error(s"Bulk upload $reference failed with an unexpected error", e)
+            auditService.audit(auditBulkUploadFailure(
+              fileValidationTime = 0L,
+              errorType = "unexpectedError",
+              volume = "0"))
+            upscanJourneyRepository.updateStatus(reference, UpscanDownloadError)
+        }
     }
 
   private def constructErrorTypeString(validationResponse: StcFileValidationResponse): String = {
@@ -147,9 +158,9 @@ class ProcessingService @Inject()(
   }
 
   private def getFileType(fileUpload: FileUpload): String = {
-    fileUpload.uploadDetails.map(_.fileMimeType).get match {
-      case "text/csv" => "csv"
-      case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => "excel"
+    fileUpload.uploadDetails.map(_.fileMimeType) match {
+      case Some("text/csv") => "csv"
+      case Some("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") => "excel"
       case _ => ""
     }
   }

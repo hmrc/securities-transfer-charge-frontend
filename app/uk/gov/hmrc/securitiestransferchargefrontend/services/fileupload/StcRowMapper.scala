@@ -105,19 +105,19 @@ class StcRowMapper(columnIndex: ColumnIndexBuilder) {
         readString(row, columnIndex.find(StcColumns.typeOfShares)),
 
       securitiesQuantity =
-        readString(row, columnIndex.find(StcColumns.securitiesQuantity)),
+        readQuantity(row, columnIndex.find(StcColumns.securitiesQuantity)),
 
       amountPaidForSecurities =
-        readString(row, columnIndex.find(StcColumns.amountPaidForSecurities)),
+        readAmount(row, columnIndex.find(StcColumns.amountPaidForSecurities)),
 
       totalMarketValue =
-        readString(row, columnIndex.find(StcColumns.totalMarketValue)),
+        readAmount(row, columnIndex.find(StcColumns.totalMarketValue)),
 
       minSharePrice = 
-        readString(row, columnIndex.find(StcColumns.minSharePrice)),
+        readAmount(row, columnIndex.find(StcColumns.minSharePrice)),
       
       maxSharePrice = 
-        readString(row, columnIndex.find(StcColumns.maxSharePrice)),
+        readAmount(row, columnIndex.find(StcColumns.maxSharePrice)),
 
       sharePurchaseReason =
         readString(row, columnIndex.find(StcColumns.purchaseReason)),

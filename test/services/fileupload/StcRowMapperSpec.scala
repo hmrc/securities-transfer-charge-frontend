@@ -145,6 +145,35 @@ class StcRowMapperSpec extends AnyWordSpec with Matchers {
       result.purchasingShares mustBe Some(true)
     }
 
+    "store money and quantity values as plain numbers when the user typed a £ sign, commas or spaces" in {
+
+      val row = ParsedRow(
+        rowNumber = 4,
+        cells = Seq(
+          ParsedCell(26, "1,000"),
+          ParsedCell(27, "£5,000.25"),
+          ParsedCell(28, " £6,000 "),
+          ParsedCell(29, "£ 7,000"),
+          ParsedCell(30, "8,000.50")
+        )
+      )
+
+      val result = mapper.map(row)
+
+      result.securitiesQuantity mustBe Some("1000")
+      result.amountPaidForSecurities mustBe Some("5000.25")
+      result.totalMarketValue mustBe Some("6000")
+      result.minSharePrice mustBe Some("7000")
+      result.maxSharePrice mustBe Some("8000.50")
+    }
+
+    "map a money value that is only a £ sign to None" in {
+
+      val row = ParsedRow(rowNumber = 4, cells = Seq(ParsedCell(27, "£")))
+
+      mapper.map(row).amountPaidForSecurities mustBe None
+    }
+
     "map blank values to Missing" in {
 
       val row = ParsedRow(

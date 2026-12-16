@@ -83,13 +83,38 @@ class ProcessingServiceSpec extends SpecBase with MockitoSugar with BeforeAndAft
 
   def fakeApplication(): Application = applicationBuilder(userAnswers = Some(emptyUserAnswers)).build()
 
-  private def stubStatusUpdates(): Unit =
+  private def stubStatusUpdates(): Unit = {
+    when(
+      mockUpscanJourneyRepository.updateStatusIf(reference, Ready, Processing)
+    ).thenReturn(Future.successful(true))
+
     when(
       mockUpscanJourneyRepository.updateStatus(
         any[String],
         any[UpscanJourneyStatus]
       )
     ).thenReturn(Future.unit)
+  }
+
+  private def assertProcessingFailsWithUpscanDownloadError(): Unit =
+    running(fakeApplication()) {
+
+      await(
+        service.processReadyUpload(
+          reference,
+          fileUpload,
+          affinityKey,
+          STF
+        )
+      )
+
+      verify(mockUpscanJourneyRepository)
+        .updateStatus(reference, UpscanDownloadError)
+
+      verify(mockAuditService).audit(argThat[BulkUploadProcessedAuditModel](
+        m => m.fileUploadStatus == "Failure" && m.errorType.contains("unexpectedError")
+      ))(any[HeaderCarrier])
+    }
 
   implicit val request: StcAuthorisedRequest[AnyContentAsEmpty.type] =
     StcAuthorisedRequest(
@@ -128,7 +153,7 @@ class ProcessingServiceSpec extends SpecBase with MockitoSugar with BeforeAndAft
         )
 
         verify(mockUpscanJourneyRepository)
-          .updateStatus(reference, Processing)
+          .updateStatusIf(reference, Ready, Processing)
       }
     }
 
@@ -442,6 +467,74 @@ class ProcessingServiceSpec extends SpecBase with MockitoSugar with BeforeAndAft
       }
     }
 
+    "must update status to UpscanDownloadError and audit a failure when processing fails with an unexpected exception" in {
+
+      stubStatusUpdates()
+
+      when(
+        mockUpscanProcessingService.process(any[FileUpload], any[String], any[JourneyType])(any())
+      ).thenReturn(
+        Future.failed(new RuntimeException("No download URL for upload"))
+      )
+
+      assertProcessingFailsWithUpscanDownloadError()
+    }
+
+    "must update status to UpscanDownloadError when processing throws before returning a Future" in {
+
+      stubStatusUpdates()
+
+      when(
+        mockUpscanProcessingService.process(any[FileUpload], any[String], any[JourneyType])(any())
+      ).thenThrow(
+        new IllegalStateException("parser blew up")
+      )
+
+      assertProcessingFailsWithUpscanDownloadError()
+    }
+
+    "must update status to UpscanDownloadError when storing the subscription fails after a successful validation" in {
+
+      stubStatusUpdates()
+
+      when(
+        mockUpscanProcessingService.process(any[FileUpload], any[String], any[JourneyType])(any())
+      ).thenReturn(
+        Future.successful(Right((successfulValidationResponse, 0L)))
+      )
+
+      when(mockParsedStcRowsRepository.save(any[String], any[Seq[ParsedStcRow]], any[String])).thenReturn(Future.unit)
+
+      when(mockSubscriptionConnector.getAndStoreSubscription(any[SubscriptionId])(any[HeaderCarrier]))
+        .thenReturn(Future.failed(new RuntimeException("subscription lookup failed")))
+
+      assertProcessingFailsWithUpscanDownloadError()
+
+      verify(mockUpscanJourneyRepository, never()).updateStatus(reference, Completed)
+    }
+
+    "must not process the upload when it is no longer Ready, because another request has already started processing it" in {
+
+      when(
+        mockUpscanJourneyRepository.updateStatusIf(reference, Ready, Processing)
+      ).thenReturn(Future.successful(false))
+
+      running(fakeApplication()) {
+
+        await(
+          service.processReadyUpload(
+            reference,
+            fileUpload,
+            affinityKey,
+            STF
+          )
+        )
+
+        verifyNoInteractions(mockUpscanProcessingService)
+        verify(mockUpscanJourneyRepository, never()).updateStatus(any[String], any[UpscanJourneyStatus])
+      }
+    }
+
     "must update statuses in the correct order" in {
 
       stubStatusUpdates()
@@ -468,7 +561,7 @@ class ProcessingServiceSpec extends SpecBase with MockitoSugar with BeforeAndAft
         val inOrderVerifier = mockitoInOrder(mockUpscanJourneyRepository)
 
         inOrderVerifier.verify(mockUpscanJourneyRepository)
-          .updateStatus(reference, Processing)
+          .updateStatusIf(reference, Ready, Processing)
 
         inOrderVerifier.verify(mockUpscanJourneyRepository)
           .updateStatus(reference, EmptyFile)

@@ -29,6 +29,12 @@ object SafeRowReader {
     idx.flatMap(i => unwrap(ParsedRowReader.readString(row, i)))
       .filter(_.nonEmpty)
 
+  def readAmount(row: ParsedRow, idx: Option[Int]): Option[String] =
+    readString(row, idx).map(_.replace("£", "").replace(",", "").replace(" ", "")).filter(_.nonEmpty)
+
+  def readQuantity(row: ParsedRow, idx: Option[Int]): Option[String] =
+    readString(row, idx).map(_.replace(",", "")).filter(_.nonEmpty)
+
   def readBoolean(row: ParsedRow, idx: Option[Int]): Option[Boolean] =
     idx.flatMap(i => unwrap(ParsedRowReader.readBoolean(row, i)))
 
