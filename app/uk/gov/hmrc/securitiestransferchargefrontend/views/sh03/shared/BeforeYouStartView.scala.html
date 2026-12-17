@@ -28,6 +28,8 @@
 
 @layout(pageTitle = titleNoForm(messages("sh03.beforeYouStart.title"), Some(messages("sh03.section.name"))), backLinkUrl = Some(routes.DashboardController.onPageLoad().url)) {
 
+    <span class="govuk-caption-l">@messages("sh03.beforeYouStart.caption")</span>
+
     <h1 class="govuk-heading-l">
         @messages("sh03.beforeYouStart.heading")
     </h1>
@@ -39,9 +41,8 @@
     <ol class="govuk-list govuk-list--number govuk-!-margin-left-5">
         <li>@messages("sh03.beforeYouStart.step1")</li>
         <li>@messages("sh03.beforeYouStart.step2")</li>
+        <li>@messages("sh03.beforeYouStart.step3")</li>
     </ol>
-
-    <p class="govuk-body">@messages("sh03.beforeYouStart.p3")</p>
 
     @formHelper(action = sh03SharedRoutes.BeforeYouStartController.onSubmit()) {
 

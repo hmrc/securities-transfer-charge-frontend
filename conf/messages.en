@@ -980,12 +980,13 @@ sh03.section.name =  Share buyback (SH03)
 
 submissionsDashboard.sh03.button = start sh03
 sh03.beforeYouStart.title = Before you start
+sh03.beforeYouStart.caption = Tell us about a securities transfer
 sh03.beforeYouStart.heading = Before you start
-sh03.beforeYouStart.p1 = Use this online service to report the purchase of a limited company’s own shares. You do not need to send us a Companies House SH03 form. You also do not need to report the purchase if the company is a Qualifying Asset Holding Company and the conditions for exemption are met.
+sh03.beforeYouStart.p1 = Use this online service to report the purchase of a limited company’s own shares. You do not need to send us a Companies House SH03 form. You also do not need to report the transfer if the company is a Qualifying Asset Holding Company and the conditions for exemption are met.
 sh03.beforeYouStart.p2 = How to report a purchase or share buyback:
 sh03.beforeYouStart.step1 = Tell us about the company, the consideration, and if the company is applying for a relief.
-sh03.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point.
-sh03.beforeYouStart.p3 = Once your payment has been processed, a transfer reference number will be generated for each purchase of shares. Use this to confirm the buyback has been reported to HMRC and the tax paid.
+sh03.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer or share purchase. For example, STT-123456789.
+sh03.beforeYouStart.step3 = Download a digital confirmation of your submission containing details of each transfer, use it to confirm they have been reported to HMRC and the tax paid.
 
 agent.sh03.agentReference.hint = You can add a reference for your own records and to help you find this transfer later. It will not be used by HMRC
 
@@ -1600,12 +1601,14 @@ stf.beforeYouStart.caption = Tell us about a securities transfer
 stf.beforeYouStart.serviceName = Securities Transfers Charge
 stf.beforeYouStart.heading = Before you start
 stf.beforeYouStart.p1 = Use this online service to report a securities transfer and pay any tax due. You do not need to send us a stock transfer form.
-stf.beforeYouStart.p2 = How to report a transfer:
-individual.stf.beforeYouStart.step1 = Tell us about the securities being transferred. This includes how much you paid (the consideration), the type of securities and if you’re applying for a relief.
-org.stf.beforeYouStart.step1 = Tell us about the seller and the securities being transferred. This includes the consideration, type of securities and if the business is applying for a relief.
-agent.stf.beforeYouStart.step1 = Tell us about the buyer, seller, and the securities. This includes the consideration, type of securities and if the buyer is applying for a relief.
-stf.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point.
-stf.beforeYouStart.p3 = Once your payment has been processed, a transfer reference number will be generated for each transfer. Use this to confirm the transfers have been reported to HMRC and the tax paid.
+stf.beforeYouStart.p2 = How to use the service:
+agent.stf.beforeYouStart.step1 = Tell us about the transfer - this includes information about the buyer, seller, the securities and the consideration.
+org.stf.beforeYouStart.step1 = Tell us about the transfer - this includes information about the seller, the securities and the consideration.
+individual.stf.beforeYouStart.step1 = Tell us about the transfer - this includes information about the seller, how much you paid for the securities, and the type of securities.
+agent.stf.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point. Once payment has processed, transfer reference numbers will be issued for each transfer, for example STT-1234567890.
+org.stf.beforeYouStart.step2 = Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-1234567890.
+individual.stf.beforeYouStart.step2 = Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-1234567890.
+stf.beforeYouStart.step3 = Download a digital confirmation of your submission containing details of each transfer, use it to confirm they have been reported to HMRC and the tax paid.
 
 submissionProcessingError.title = Your submission was not processed
 submissionProcessingError.heading = Your submission was not processed

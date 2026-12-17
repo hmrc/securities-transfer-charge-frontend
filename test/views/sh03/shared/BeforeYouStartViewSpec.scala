@@ -40,12 +40,13 @@ class BeforeYouStartViewSpec extends ViewBaseSpec {
 
   object ExpectedContent {
     val title    = "Before you start"
+    val caption  = "Tell us about a securities transfer"
     val heading  = "Before you start"
-    val p1       = "Use this online service to report the purchase of a limited company’s own shares. You do not need to send us a Companies House SH03 form. You also do not need to report the purchase if the company is a Qualifying Asset Holding Company and the conditions for exemption are met."
+    val p1       = "Use this online service to report the purchase of a limited company’s own shares. You do not need to send us a Companies House SH03 form. You also do not need to report the transfer if the company is a Qualifying Asset Holding Company and the conditions for exemption are met."
     val p2       = "How to report a purchase or share buyback:"
     val step1    = "Tell us about the company, the consideration, and if the company is applying for a relief."
-    val step2    = "Pay the tax due within 30 days of the charging point."
-    val p3       = "Once your payment has been processed, a transfer reference number will be generated for each purchase of shares. Use this to confirm the buyback has been reported to HMRC and the tax paid."
+    val step2    = "Pay the tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer or share purchase. For example, STT-123456789."
+    val step3    = "Download a digital confirmation of your submission containing details of each transfer, use it to confirm they have been reported to HMRC and the tax paid."
     val continue: String          = messages("site.continue")
     val returnToDashboard: String = messages("return-to-dashboard.link")
   }
@@ -61,23 +62,27 @@ class BeforeYouStartViewSpec extends ViewBaseSpec {
         beforeYouStartView.title must include(messages("sh03.section.name").trim)
       }
 
+      "have the correct caption" in {
+        beforeYouStartView.select("main .govuk-caption-l").text() mustBe ExpectedContent.caption
+      }
+
       "have the correct heading" in {
         beforeYouStartView.select("h1").text() mustBe ExpectedContent.heading
       }
 
       "display the correct paragraphs" in {
-        beforeYouStartView.paras.take(3) mustBe List(ExpectedContent.p1, ExpectedContent.p2, ExpectedContent.p3)
+        beforeYouStartView.select("main p.govuk-body").asScala.map(_.text).toList.take(2) mustBe List(ExpectedContent.p1, ExpectedContent.p2)
       }
 
       "display the steps as a numbered list" in {
         val steps = beforeYouStartView.select("main ol.govuk-list--number li").asScala.map(_.text).toList
-        steps mustBe List(ExpectedContent.step1, ExpectedContent.step2)
+        steps mustBe List(ExpectedContent.step1, ExpectedContent.step2, ExpectedContent.step3)
       }
 
-      "show the steps after the 'how to report' paragraph and before the last paragraph" in {
+      "show the steps straight after the 'how to report' paragraph" in {
         val main  = beforeYouStartView.select("main").first()
-        val order = main.select("p.govuk-body, ol").asScala.map(e => e.tagName -> e.text).toList.take(4)
-        order.map(_._1) mustBe List("p", "p", "ol", "p")
+        val order = main.select("p.govuk-body, ol").asScala.map(_.tagName).toList.take(3)
+        order mustBe List("p", "p", "ol")
       }
 
       "not show any message keys" in {
