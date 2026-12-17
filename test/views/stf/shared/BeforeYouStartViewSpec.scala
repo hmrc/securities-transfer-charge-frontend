@@ -51,9 +51,9 @@ class BeforeYouStartViewSpec extends ViewBaseSpec {
     )
 
     val step2: Map[String, String] = Map(
-      "agent"      -> "Pay the tax due within 30 days of the charging point. Once payment has processed, transfer reference numbers will be issued for each transfer, for example STT-123456789.",
-      "org"        -> "Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-123456789.",
-      "individual" -> "Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-123456789."
+      "agent"      -> "Pay the tax due within 30 days of the charging point. Once payment has processed, transfer reference numbers will be issued for each transfer, for example STT-1234567890.",
+      "org"        -> "Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-1234567890.",
+      "individual" -> "Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-1234567890."
     )
   }
 
