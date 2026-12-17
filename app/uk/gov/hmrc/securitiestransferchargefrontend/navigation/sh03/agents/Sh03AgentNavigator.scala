@@ -86,6 +86,8 @@ class Sh03AgentNavigator @Inject()(answerPersistenceService: AnswerPersistenceSe
         .addMapping(ApplyingForReliefPage, sh03AgentSingleRoutes.ApplyingForReliefController.onPageLoad)
         .addMapping(WhatReliefAreYouApplyingForPage, sh03AgentSingleRoutes.WhatReliefAreYouApplyingForController.onPageLoad)
         .addMapping(DetailsOfThisSharePurchasePage, sh03AgentSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad)
+        .addMapping(AmountPaidForSharesPage, sh03AgentSingleRoutes.AmountPaidForSharesController.onPageLoad)
+        .addMapping(TotalMarketValuePage, sh03AgentSingleRoutes.TotalMarketValueController.onPageLoad)
         .addMapping(MaximumAmountPaidPage, sh03AgentSingleRoutes.MaximumAmountPaidController.onPageLoad)
         .addMapping(MinimumAmountPaidPage, sh03AgentSingleRoutes.MinimumAmountPaidController.onPageLoad)
         .addMapping(ChargingPointPage, sh03AgentSingleRoutes.ChargingPointController.onPageLoad)
@@ -99,8 +101,6 @@ class Sh03AgentNavigator @Inject()(answerPersistenceService: AnswerPersistenceSe
 
     override protected def pageHasValidDataAtPath(userAnswers: UserAnswers, page: GettablePage[_]): Boolean = page match {
       case AgentReferencePage => true // Optional data, so always valid
-      case DetailsOfThisSharePurchasePage if userAnswers.get(ConnectedPersonsPage).contains(true) =>
-        userAnswers.get(DetailsOfThisSharePurchasePage).exists(_.marketValue.isDefined)
       case _ => super.pageHasValidDataAtPath(userAnswers, page)
     }
   }

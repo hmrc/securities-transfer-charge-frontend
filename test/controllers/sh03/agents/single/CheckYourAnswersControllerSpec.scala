@@ -152,7 +152,8 @@ class CheckYourAnswersControllerSpec extends SpecBase {
           .set(ReasonForPurchasePage,ReasonForPurchase.ForCancellation).success.value
           .set(ConnectedPersonsPage,false).success.value
           .set(ApplyingForReliefPage,false).success.value
-          .set(DetailsOfThisSharePurchasePage,DetailsOfThisSharePurchase(50,"Ordinary", BigDecimal(40),None)).success.value
+          .set(DetailsOfThisSharePurchasePage, DetailsOfThisSharePurchase(50, "Ordinary", BigDecimal(1))).success.value
+          .set(AmountPaidForSharesPage, BigDecimal(40)).success.value
           .set(ChargingPointPage,LocalDate.now()).success.value
           .set(RoleAtPurchasingCompanyPage,RoleAtPurchasingCompany("Administrator",None)).success.value
 

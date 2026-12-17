@@ -18,7 +18,6 @@ package uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.shared
 
 import play.api.data.Form
 import play.api.data.Forms.*
-import play.api.data.validation.{Constraint, Invalid, Valid}
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.mappings.Mappings
 import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.DetailsOfThisSharePurchase
 
@@ -26,21 +25,12 @@ import javax.inject.Inject
 
 class DetailsOfThisSharePurchaseFormProvider @Inject() extends Mappings {
 
-  private def marketValueRequiredIf(requireMarketValue: Boolean, affinityKey: String): Constraint[Option[BigDecimal]] =
-    Constraint("constraint.requiredIf") {
-      case None if requireMarketValue =>
-        Invalid(s"${affinityKey}.sh03.detailsOfSharePurchase.error.marketValue.required")
-      case _ =>
-        Valid
-    }
-
   private val maxNumOfShares = 999999999
   private val minNumOfShares = 1
-  private val maxCurrency: BigDecimal = BigDecimal(999999999)
-  private val minCurrencyForAmountPaid = 1.00
-  private val minCurrencyForMarketValue = 0.01
+  private val minNominalValue = BigDecimal("0.01")
+  private val maxNominalValue = BigDecimal("999999999.99")
 
-  def apply(requireMarketValue: Boolean = true, affinityKey: String): Form[DetailsOfThisSharePurchase] =
+  def apply(affinityKey: String): Form[DetailsOfThisSharePurchase] =
     Form(
       mapping(
         "numberOfShares" -> int(
@@ -54,20 +44,17 @@ class DetailsOfThisSharePurchaseFormProvider @Inject() extends Mappings {
         ),
         "typeOfShares" -> text(s"${affinityKey}.sh03.detailsOfSharePurchase.error.typeOfShares.required")
           .verifying(maxLength(100, s"${affinityKey}.sh03.detailsOfSharePurchase.error.typeOfShares.length")),
-        "amountPaid" ->
-          currency(s"${affinityKey}.sh03.detailsOfSharePurchase.error.amountPaid.required",
-            s"${affinityKey}.sh03.detailsOfSharePurchase.error.amountPaid.invalidNumeric",
-            s"${affinityKey}.sh03.detailsOfSharePurchase.error.amountPaid.nonNumeric",
-            s"${affinityKey}.sh03.detailsOfSharePurchase.error.amountPaid.belowMinimum")
-            .verifying(maximumCurrency(maxCurrency, s"${affinityKey}.sh03.detailsOfSharePurchase.error.amountPaid.aboveMaximum"))
-            .verifying(minimumCurrency(minCurrencyForAmountPaid, s"${affinityKey}.sh03.detailsOfSharePurchase.error.amountPaid.belowMinimum")),
-        "marketValue" -> optional(currency(s"${affinityKey}.sh03.detailsOfSharePurchase.error.marketValue.required",
-          s"${affinityKey}.sh03.detailsOfSharePurchase.error.marketValue.invalidNumeric",
-          s"${affinityKey}.sh03.detailsOfSharePurchase.error.marketValue.nonNumeric",
-          s"${affinityKey}.sh03.detailsOfSharePurchase.error.marketValue.belowMinimum")
-          .verifying(maximumCurrency(maxCurrency, s"${affinityKey}.sh03.detailsOfSharePurchase.error.marketValue.aboveMaximum"))
-          .verifying(minimumCurrency(minCurrencyForMarketValue, s"${affinityKey}.sh03.detailsOfSharePurchase.error.marketValue.belowMinimum")))
-          .verifying(marketValueRequiredIf(requireMarketValue, affinityKey))
-      )(DetailsOfThisSharePurchase.apply)(x => Some((x.numberOfShares, x.typeOfShares, x.amountPaid, x.marketValue)))
+        "nominalValue" -> currency(
+          s"${affinityKey}.sh03.detailsOfSharePurchase.error.nominalValue.required",
+          s"${affinityKey}.sh03.detailsOfSharePurchase.error.nominalValue.invalidNumeric",
+          s"${affinityKey}.sh03.detailsOfSharePurchase.error.nominalValue.nonNumeric",
+          s"${affinityKey}.sh03.detailsOfSharePurchase.error.nominalValue.negative"
+        ).verifying(
+          firstError(
+            minimumCurrency(minNominalValue, s"${affinityKey}.sh03.detailsOfSharePurchase.error.nominalValue.belowMinimum"),
+            maximumCurrency(maxNominalValue, s"${affinityKey}.sh03.detailsOfSharePurchase.error.nominalValue.aboveMaximum")
+          )
+        )
+      )(DetailsOfThisSharePurchase.apply)(x => Some((x.numberOfShares, x.typeOfShares, x.nominalValue)))
     )
 }

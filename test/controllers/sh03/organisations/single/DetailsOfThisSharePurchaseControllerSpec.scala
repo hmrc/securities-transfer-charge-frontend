@@ -39,12 +39,9 @@ class DetailsOfThisSharePurchaseControllerSpec extends SpecBase with MockitoSuga
 
   lazy val detailsOfThisSharePurchaseRoute: String = orgSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad(NormalMode).url
 
-  val amount: BigDecimal = BigDecimal(500)
-
   val detailsOfThisSharePurchase: DetailsOfThisSharePurchase = DetailsOfThisSharePurchase(numberOfShares = 25,
     typeOfShares = "stocks",
-    amountPaid = BigDecimal(100),
-    marketValue = Some(BigDecimal(10000)))
+    nominalValue = BigDecimal("0.25"))
 
   val userAnswers: UserAnswers = UserAnswers(testUserId, testGroupIdentifier, submissionId,SH03)
 
@@ -103,8 +100,7 @@ class DetailsOfThisSharePurchaseControllerSpec extends SpecBase with MockitoSuga
             .withFormUrlEncodedBody(
               "numberOfShares" -> "15",
               "typeOfShares" -> "stocks",
-              "amountPaid" -> amount.toString,
-              "marketValue" -> amount.toString
+              "nominalValue" -> "0.25"
             )
         }
 

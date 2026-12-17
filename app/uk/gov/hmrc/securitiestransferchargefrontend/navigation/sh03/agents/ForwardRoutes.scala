@@ -22,7 +22,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.bulk.routes as sh03AgentBulkRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.routes as sh03AgentSingleRoutes
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.{ReasonForPurchase, RoleAtPurchasingCompany}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.{CompanyDetails, ReasonForPurchase, RoleAtPurchasingCompany}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{CheckMode, Mode, NormalMode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.PersistentNavigationHelper
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.Page
@@ -46,6 +46,12 @@ class ForwardRoutes(answerPersistenceService: AnswerPersistenceService,
   private val firstDate = appConfig.firstChargingPoint
   private lazy val cyaPage = sh03AgentSingleRoutes.CheckYourAnswersController.onPageLoad()
   
+  private def maximumAmountPaidOrChargingPoint(companyDetails: CompanyDetails): Call =
+    if (companyDetails.isPlc)
+      sh03AgentSingleRoutes.MaximumAmountPaidController.onPageLoad(NormalMode)
+    else
+      sh03AgentSingleRoutes.ChargingPointController.onPageLoad(NormalMode)
+
   def forwardRoutes(page: Page, mode: Mode)(implicit hc: HeaderCarrier): UserAnswers => Future[Call] = mode match {
     case NormalMode => normalRoutes(page)
     case CheckMode => checkRoutes(page)
@@ -79,12 +85,18 @@ class ForwardRoutes(answerPersistenceService: AnswerPersistenceService,
       dataRequired(WhatReliefAreYouApplyingForPage, userAnswers, sh03AgentSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad(NormalMode))
 
     case DetailsOfThisSharePurchasePage => userAnswers =>
-      dataDependent(CompanyDetailsPage, userAnswers) {companyDetails =>
-        if (companyDetails.isPlc)
-          sh03AgentSingleRoutes.MaximumAmountPaidController.onPageLoad(NormalMode)
+      dataRequired(DetailsOfThisSharePurchasePage, userAnswers, sh03AgentSingleRoutes.AmountPaidForSharesController.onPageLoad(NormalMode))
+
+    case AmountPaidForSharesPage => userAnswers =>
+      dataDependent(CompanyDetailsPage, userAnswers) { companyDetails =>
+        if (userAnswers.get(ConnectedPersonsPage).contains(true))
+          sh03AgentSingleRoutes.TotalMarketValueController.onPageLoad(NormalMode)
         else
-          sh03AgentSingleRoutes.ChargingPointController.onPageLoad(NormalMode)
+          maximumAmountPaidOrChargingPoint(companyDetails)
       }
+
+    case TotalMarketValuePage => userAnswers =>
+      dataDependent(CompanyDetailsPage, userAnswers)(maximumAmountPaidOrChargingPoint)
 
     case MaximumAmountPaidPage => userAnswers =>
       dataRequired(MaximumAmountPaidPage, userAnswers, sh03AgentSingleRoutes.MinimumAmountPaidController.onPageLoad(NormalMode))
@@ -158,8 +170,8 @@ class ForwardRoutes(answerPersistenceService: AnswerPersistenceService,
       }
 
     case ConnectedPersonsPage => userAnswers =>
-      if (userAnswers.get(ConnectedPersonsPage).contains(true)) {
-        goTo(sh03AgentSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad(CheckMode), Some(userAnswers))
+      if (userAnswers.get(ConnectedPersonsPage).contains(true) && userAnswers.get(TotalMarketValuePage).isEmpty) {
+        goTo(sh03AgentSingleRoutes.TotalMarketValueController.onPageLoad(CheckMode), Some(userAnswers))
       } else {
         goTo(cyaPage, Some(userAnswers))
       }

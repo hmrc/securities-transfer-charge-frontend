@@ -88,7 +88,7 @@ object SH03PostSubmissionAuditModelBuilder {
       reasonForPurchase = txnDetails.reasonForPurchase.map(_.toString).getOrElse(""),
       typeOfSecurity = txnDetails.typeOfSecurity,
       numberOfShares = BigDecimal(txnDetails.numberOfShares),
-      nominalValue = "",
+      nominalValue = txnDetails.nominalValue.map(_.toString).getOrElse(""),
       marketValue = txnDetails.marketValue.getOrElse(BigDecimal(0)),
       qualifyAsTreasuryShares = txnDetails.qualifyAsTreasuryShares.getOrElse(false),
       maxPricePaid = txnDetails.maxPricePaid.getOrElse(BigDecimal(0)),

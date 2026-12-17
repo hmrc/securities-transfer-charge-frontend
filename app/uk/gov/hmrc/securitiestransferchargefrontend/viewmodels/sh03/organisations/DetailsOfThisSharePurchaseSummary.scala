@@ -28,7 +28,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.implicits.*
 
 object DetailsOfThisSharePurchaseSummary {
 
-  def rows(answers: UserAnswers, showMarketValue: Boolean = false)(implicit messages: Messages): Seq[SummaryListRow] = {
+  def rows(answers: UserAnswers)(implicit messages: Messages): Seq[SummaryListRow] = {
     answers.get(DetailsOfThisSharePurchasePage).toSeq.flatMap { answer =>
 
       val numberOfSharesRow = SummaryListRowViewModel(
@@ -49,29 +49,16 @@ object DetailsOfThisSharePurchaseSummary {
         )
       )
 
-      val amountPaidRow = SummaryListRowViewModel(
-        key = "org.sh03.detailsOfSharePurchase.amountPaid",
-        value = ValueViewModel(HtmlFormat.escape(currencyFormat(answer.amountPaid)).toString),
+      val nominalValueRow = SummaryListRowViewModel(
+        key = "org.sh03.detailsOfSharePurchase.nominalValue",
+        value = ValueViewModel(HtmlFormat.escape(currencyFormat(answer.nominalValue)).toString),
         actions = Seq(
           ActionItemViewModel("site.change", routes.DetailsOfThisSharePurchaseController.onPageLoad(CheckMode).url)
-            .withVisuallyHiddenText(messages("org.sh03.detailsOfThisTransfer.amountPaid.change.hidden"))
+            .withVisuallyHiddenText(messages("org.sh03.detailsOfThisTransfer.nominalValue.change.hidden"))
         )
       )
 
-      val marketValueRow = if (showMarketValue) {
-        answer.marketValue.map { v =>
-          SummaryListRowViewModel(
-            key = "org.sh03.detailsOfSharePurchase.checkYourAnswersLabel.marketValue",
-            value = ValueViewModel(HtmlFormat.escape(currencyFormat(v)).toString),
-            actions = Seq(
-              ActionItemViewModel("site.change", routes.DetailsOfThisSharePurchaseController.onPageLoad(CheckMode).url)
-                .withVisuallyHiddenText(messages("org.sh03.detailsOfThisTransfer.marketValue.change.hidden"))
-            )
-          )
-        }
-      } else None
-
-      Seq(numberOfSharesRow, typeOfSharesRow, amountPaidRow) ++ marketValueRow
+      Seq(numberOfSharesRow, typeOfSharesRow, nominalValueRow)
     }
   }
 }

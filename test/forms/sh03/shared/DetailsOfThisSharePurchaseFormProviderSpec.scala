@@ -18,7 +18,6 @@ package forms.sh03.shared
 
 import base.SpecBase
 import forms.behaviours.{CurrencyFieldBehaviours, IntFieldBehaviours, StringFieldBehaviours}
-import org.scalacheck.Gen
 import play.api.data.FormError
 import uk.gov.hmrc.securitiestransferchargefrontend.config.CurrencyFormatter.currencyFormat
 import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.shared.DetailsOfThisSharePurchaseFormProvider
@@ -109,162 +108,66 @@ class DetailsOfThisSharePurchaseFormProviderSpec
           )
         }
 
-        ".amountPaid" - {
+        ".nominalValue" - {
 
-          val fieldName = "amountPaid"
+          val fieldName = "nominalValue"
+          val errorKey = s"$affinityKey.sh03.detailsOfSharePurchase.error.nominalValue"
+          val minimum = BigDecimal("0.01")
+          val maximum = BigDecimal("999999999.99")
 
-          val maximum = BigDecimal(999999999)
-          val minimum = BigDecimal(1.00)
-
-          val validDataGenerator =
-            Gen
-              .chooseNum(minimum, maximum)
-              .map(_.toString)
-
-          behave like fieldThatBindsValidData(
+          behave like mandatoryField(
             form,
             fieldName,
-            validDataGenerator
+            requiredError = FormError(fieldName, s"$errorKey.required")
           )
 
           behave like currencyField(
             form,
             fieldName,
-            nonNumericError =
-              FormError(
-                fieldName,
-                s"$affinityKey.sh03.detailsOfSharePurchase.error.amountPaid.nonNumeric"
-              ),
-            invalidNumericError =
-              FormError(
-                fieldName,
-                s"$affinityKey.sh03.detailsOfSharePurchase.error.amountPaid.invalidNumeric"
-              )
-          )
-
-          behave like currencyFieldWithMaximum(
-            form,
-            fieldName,
-            maximum = maximum,
-            expectedError =
-              FormError(
-                fieldName,
-                s"$affinityKey.sh03.detailsOfSharePurchase.error.amountPaid.aboveMaximum",
-                Seq(currencyFormat(maximum))
-              )
+            nonNumericError = FormError(fieldName, s"$errorKey.nonNumeric"),
+            invalidNumericError = FormError(fieldName, s"$errorKey.invalidNumeric")
           )
 
           behave like currencyFieldWithMinimum(
             form,
             fieldName,
-            minimum = minimum,
-            expectedError =
-              FormError(
-                fieldName,
-                s"$affinityKey.sh03.detailsOfSharePurchase.error.amountPaid.belowMinimum",
-                Seq(currencyFormat(minimum))
-              )
-          )
-
-          behave like mandatoryField(
-            form,
-            fieldName,
-            requiredError =
-              FormError(
-                fieldName,
-                s"$affinityKey.sh03.detailsOfSharePurchase.error.amountPaid.required"
-              )
-          )
-        }
-
-        ".marketValue" - {
-
-          val fieldName = "marketValue"
-
-          val maximum = BigDecimal(999999999)
-          val minimum = BigDecimal(0.01)
-
-          val validDataGenerator =
-            Gen
-              .chooseNum(minimum, maximum)
-              .map(_.toString)
-
-          behave like fieldThatBindsValidData(
-            form,
-            fieldName,
-            validDataGenerator
-          )
-
-          behave like currencyField(
-            form,
-            fieldName,
-            nonNumericError =
-              FormError(
-                fieldName,
-                s"$affinityKey.sh03.detailsOfSharePurchase.error.marketValue.nonNumeric"
-              ),
-            invalidNumericError =
-              FormError(
-                fieldName,
-                s"$affinityKey.sh03.detailsOfSharePurchase.error.marketValue.invalidNumeric"
-              )
+            minimum,
+            FormError(fieldName, s"$errorKey.belowMinimum", Seq(currencyFormat(minimum)))
           )
 
           behave like currencyFieldWithMaximum(
             form,
             fieldName,
-            maximum = maximum,
-            expectedError =
-              FormError(
-                fieldName,
-                s"$affinityKey.sh03.detailsOfSharePurchase.error.marketValue.aboveMaximum",
-                Seq(currencyFormat(maximum))
-              )
+            maximum,
+            FormError(fieldName, s"$errorKey.aboveMaximum", Seq(currencyFormat(maximum)))
           )
 
-          behave like mandatoryField(
-            form,
-            fieldName,
-            requiredError =
-              FormError(
-                fieldName,
-                s"$affinityKey.sh03.detailsOfSharePurchase.error.marketValue.required"
-              )
-          )
-
-          behave like currencyFieldWithMinimum(
-            form,
-            fieldName,
-            minimum = minimum,
-            expectedError =
-              FormError(
-                fieldName,
-                s"$affinityKey.sh03.detailsOfSharePurchase.error.marketValue.belowMinimum",
-                Seq(currencyFormat(minimum))
-              )
-          )
-        }
-
-        ".marketValue when requireMarketValue = false" - {
-
-          val optionalForm =
-            new DetailsOfThisSharePurchaseFormProvider()(
-              requireMarketValue = false,
-              affinityKey = affinityKey
-            )
-
-          "not require marketValue" in {
-
-            val result = optionalForm.bind(
-              Map(
-                "numberOfShares" -> "10",
-                "typeOfShares" -> "Ordinary",
-                "amountPaid" -> "100"
-              )
-            )
-
-            result.errors mustBe empty
+          "must not bind a negative value" in {
+            val result = form.bind(Map(fieldName -> "-6")).apply(fieldName)
+            result.errors mustEqual Seq(FormError(fieldName, s"$errorKey.negative"))
           }
+
+          "must not bind invalid characters" in {
+            Seq("&", "!", "?", "1@0").foreach { value =>
+              val result = form.bind(Map(fieldName -> value)).apply(fieldName)
+              result.errors mustEqual Seq(FormError(fieldName, s"$errorKey.nonNumeric"))
+            }
+          }
+
+          "must bind the minimum and maximum values" in {
+            Seq("0.01", "999999999.99", "999,999,999.99").foreach { value =>
+              form.bind(Map(fieldName -> value)).apply(fieldName).errors mustBe empty
+            }
+          }
+        }
+
+        "must bind all fields into the model" in {
+          val result = form.bind(Map(
+            "numberOfShares" -> "10",
+            "typeOfShares" -> "Ordinary",
+            "nominalValue" -> "0.50"
+          ))
+          result.value.value mustBe uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.DetailsOfThisSharePurchase(10, "Ordinary", BigDecimal("0.50"))
         }
       }
     }

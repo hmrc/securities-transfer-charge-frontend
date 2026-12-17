@@ -39,6 +39,14 @@ class BackwardsRoutes(defaultPage: Call):
 
   import navHelper.*
 
+  private def amountPaidForSharesOrMarketValue(userAnswers: UserAnswers): Call =
+    dataDependent(ConnectedPersonsPage, userAnswers) { connected =>
+      if (connected)
+        sh03OrgSingleRoutes.TotalMarketValueController.onPageLoad(NormalMode)
+      else
+        sh03OrgSingleRoutes.AmountPaidForSharesController.onPageLoad(NormalMode)
+    }
+
   def predecessorRoutes(page: Page, mode: Mode): Option[UserAnswers] => Call = mode match {
     case NormalMode => normalRoutes(page)
     case CheckMode => checkRoutes(page)
@@ -68,7 +76,9 @@ class BackwardsRoutes(defaultPage: Call):
             sh03OrgSingleRoutes.ApplyingForReliefController.onPageLoad(NormalMode)
         }
       }
-    case MaximumAmountPaidPage => _ => sh03OrgSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad(NormalMode)
+    case AmountPaidForSharesPage => _ => sh03OrgSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad(NormalMode)
+    case TotalMarketValuePage => _ => sh03OrgSingleRoutes.AmountPaidForSharesController.onPageLoad(NormalMode)
+    case MaximumAmountPaidPage => _.fold(defaultPage)(amountPaidForSharesOrMarketValue)
 
     case MinimumAmountPaidPage => _ => sh03OrgSingleRoutes.MaximumAmountPaidController.onPageLoad(NormalMode)
     case ChargingPointPage =>
@@ -77,7 +87,7 @@ class BackwardsRoutes(defaultPage: Call):
           if (companyDetails.isPlc)
             sh03OrgSingleRoutes.MinimumAmountPaidController.onPageLoad(NormalMode)
           else
-            sh03OrgSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad(NormalMode)
+            amountPaidForSharesOrMarketValue(userAnswers)
         }
       }
     case RoleAtPurchasingCompanyPage => _ => sh03OrgSingleRoutes.ChargingPointController.onPageLoad(NormalMode)

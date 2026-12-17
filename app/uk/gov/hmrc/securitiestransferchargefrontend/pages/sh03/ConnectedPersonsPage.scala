@@ -30,11 +30,5 @@ case object ConnectedPersonsPage extends QuestionPage[Boolean]:
 
   override def cleanup(connected: Option[Boolean], userAnswers: UserAnswers): Try[UserAnswers] =
     if connected.contains(false) then
-      clearMarketValue(userAnswers)
+      userAnswers.remove(TotalMarketValuePage)
     else super.cleanup(connected, userAnswers)
-
-  private def clearMarketValue(userAnswers: UserAnswers): Try[UserAnswers] =
-    userAnswers.get(DetailsOfThisSharePurchasePage).fold(Try(userAnswers)) { details =>
-      userAnswers.set(DetailsOfThisSharePurchasePage, details.copy(marketValue = None))
-    }
-

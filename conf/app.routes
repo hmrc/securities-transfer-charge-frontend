@@ -385,6 +385,16 @@ POST       /sh03/agent/maximum-amount-shares                    uk.gov.hmrc.secu
 GET        /sh03/agent/change/maximum-amount-shares             uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.MaximumAmountPaidController.onPageLoad(mode: Mode = CheckMode)
 POST       /sh03/agent/change/maximum-amount-shares             uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.MaximumAmountPaidController.onSubmit(mode: Mode = CheckMode)
 
+GET        /sh03/agent/consideration                        uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.AmountPaidForSharesController.onPageLoad(mode: Mode = NormalMode)
+POST       /sh03/agent/consideration                        uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.AmountPaidForSharesController.onSubmit(mode: Mode = NormalMode)
+GET        /sh03/agent/change/consideration                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.AmountPaidForSharesController.onPageLoad(mode: Mode = CheckMode)
+POST       /sh03/agent/change/consideration                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.AmountPaidForSharesController.onSubmit(mode: Mode = CheckMode)
+
+GET        /sh03/agent/market-value                        uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.TotalMarketValueController.onPageLoad(mode: Mode = NormalMode)
+POST       /sh03/agent/market-value                        uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.TotalMarketValueController.onSubmit(mode: Mode = NormalMode)
+GET        /sh03/agent/change/market-value                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.TotalMarketValueController.onPageLoad(mode: Mode = CheckMode)
+POST       /sh03/agent/change/market-value                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.TotalMarketValueController.onSubmit(mode: Mode = CheckMode)
+
 GET        /sh03/agent/cannot-submit-form                       uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.agents.single.CannotSubmitFormErrorController.onPageLoad()
 GET        /sh03/single/check-your-answers                       uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.shared.single.CheckYourAnswersController.onPageLoad()
 
@@ -445,6 +455,16 @@ GET        /sh03/org/maximum-amount-shares                    uk.gov.hmrc.securi
 POST       /sh03/org/maximum-amount-shares                    uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.MaximumAmountPaidController.onSubmit(mode: Mode = NormalMode)
 GET        /sh03/org/change/maximum-amount-shares             uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.MaximumAmountPaidController.onPageLoad(mode: Mode = CheckMode)
 POST       /sh03/org/change/maximum-amount-shares             uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.MaximumAmountPaidController.onSubmit(mode: Mode = CheckMode)
+
+GET        /sh03/org/consideration                        uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.AmountPaidForSharesController.onPageLoad(mode: Mode = NormalMode)
+POST       /sh03/org/consideration                        uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.AmountPaidForSharesController.onSubmit(mode: Mode = NormalMode)
+GET        /sh03/org/change/consideration                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.AmountPaidForSharesController.onPageLoad(mode: Mode = CheckMode)
+POST       /sh03/org/change/consideration                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.AmountPaidForSharesController.onSubmit(mode: Mode = CheckMode)
+
+GET        /sh03/org/market-value                        uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.TotalMarketValueController.onPageLoad(mode: Mode = NormalMode)
+POST       /sh03/org/market-value                        uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.TotalMarketValueController.onSubmit(mode: Mode = NormalMode)
+GET        /sh03/org/change/market-value                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.TotalMarketValueController.onPageLoad(mode: Mode = CheckMode)
+POST       /sh03/org/change/market-value                 uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.TotalMarketValueController.onSubmit(mode: Mode = CheckMode)
 
 GET        /sh03/org/apply-relief                               uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.ApplyingForReliefController.onPageLoad(mode: Mode = NormalMode)
 POST       /sh03/org/apply-relief                               uk.gov.hmrc.securitiestransferchargefrontend.controllers.sh03.organisations.single.ApplyingForReliefController.onSubmit(mode: Mode = NormalMode)

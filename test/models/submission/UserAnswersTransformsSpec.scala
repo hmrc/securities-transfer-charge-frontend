@@ -62,6 +62,8 @@ class UserAnswersTransformsSpec extends SpecBase {
     applyingForRelief = true,
     whatReliefAreYouApplyingFor = Some("relief"),
     detailsOfThisSharePurchase = sh03DetailsOfThisSharePurchase,
+    amountPaidForShares = BigDecimal(56999),
+    totalMarketValue = Some(BigDecimal(3)),
     maximumAmountPaid = Some(BigDecimal(500)),
     minimumAmountPaid = Some(BigDecimal(10)),
     chargingPoint = LocalDate.of(2026,5,15),
@@ -236,6 +238,9 @@ class UserAnswersTransformsSpec extends SpecBase {
 
       result.recordId mustBe 1
       result.transactionDetails.transactionType mustBe SH03
+      result.transactionDetails.nominalValue mustBe Some(BigDecimal("0.50"))
+      result.transactionDetails.considerationActual mustBe BigDecimal(56999)
+      result.transactionDetails.marketValue mustBe Some(BigDecimal(3))
       result.mainSellerDetails mustBe None
       result.agentDetails mustBe None
     }

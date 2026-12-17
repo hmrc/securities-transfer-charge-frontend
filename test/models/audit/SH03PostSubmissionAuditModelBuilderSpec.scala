@@ -188,6 +188,42 @@ class SH03PostSubmissionAuditModelBuilderSpec extends SpecBase {
       )
     }
 
+    "must include the nominal value in the transaction details when it is provided" in {
+      val request = testSH03Request.copy(transactionDetails = testTransactionDetails.copy(nominalValue = Some(BigDecimal("0.50"))))
+
+      val result = SH03PostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
+        declaration = testDeclaration,
+        agentDetails = testAgentDetails,
+        sh03Requests = Seq(request),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.OneAtATime,
+        request = testDataRequest,
+        totalBatches = 1,
+        totalTransfers = 1,
+        currentBatch = 1,
+        batchStartIndex = 0
+      )
+
+      result.auditDetail.transfers.head.transactionDetails.nominalValue mustBe "0.50"
+    }
+
+    "must leave the nominal value empty in the transaction details when it is not provided" in {
+      val result = SH03PostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
+        declaration = testDeclaration,
+        agentDetails = testAgentDetails,
+        sh03Requests = Seq(testSH03Request),
+        charges = testCharges,
+        transferMethod = HowToNotifyAboutShareBuyback.OneAtATime,
+        request = testDataRequest,
+        totalBatches = 1,
+        totalTransfers = 1,
+        currentBatch = 1,
+        batchStartIndex = 0
+      )
+
+      result.auditDetail.transfers.head.transactionDetails.nominalValue mustBe ""
+    }
+
     "must build audit model for multiple transfers" in {
       val result = SH03PostSubmissionAuditModelBuilder.buildSubmissionAuditModel(
         declaration = testDeclaration,

@@ -186,7 +186,7 @@ object Fixtures {
   val sh03CompanyDetails: CompanyDetails = CompanyDetails(companyName = "Company 1", companyRegistrationNumber = "12345678", isPlc = true)
 
   val sh03DetailsOfThisSharePurchase: DetailsOfThisSharePurchase = DetailsOfThisSharePurchase(numberOfShares = 500,
-    typeOfShares = "Ordinary", amountPaid = BigDecimal(56999), marketValue = Some(BigDecimal(3)))
+    typeOfShares = "Ordinary", nominalValue = BigDecimal("0.50"))
 
   val uploadedFileErrors: Seq[UploadedFileError] = Seq(
     UploadedFileError(cell = "J6", error = "The seller's name cannot contain numbers"),

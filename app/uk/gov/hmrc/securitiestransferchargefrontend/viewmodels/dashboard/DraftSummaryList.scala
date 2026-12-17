@@ -108,9 +108,11 @@ object DraftSummaryList {
               Seq(
                 row(sh03Key("detailsOfSharePurchase.numberOfShares"), details.numberOfShares.toString),
                 row(sh03Key("detailsOfSharePurchase.typeOfShares"), details.typeOfShares),
-                row(sh03Key("detailsOfSharePurchase.amountPaid"), currencyFormat(details.amountPaid))
-              ) ++ details.marketValue.map(v => row(sh03Key("detailsOfSharePurchase.marketValue"), currencyFormat(v))).toSeq
+                row(sh03Key("detailsOfSharePurchase.nominalValue"), currencyFormat(details.nominalValue))
+              )
             } ++
+            summary.sh03AmountPaidForShares.map(v => row(sh03Key("amountPaidForShares.checkYourAnswersLabel"), currencyFormat(v))).toSeq ++
+            summary.sh03TotalMarketValue.map(v => row(sh03Key("totalMarketValue.checkYourAnswersLabel"), currencyFormat(v))).toSeq ++
             summary.sh03MaximumAmountPaid.map(v => row(sh03Key("maximumAmountPaid.checkYourAnswersLabel"), currencyFormat(v))).toSeq ++
             summary.sh03MinimumAmountPaid.map(v => row(sh03Key("minimumAmountPaid.checkYourAnswersLabel"), currencyFormat(v))).toSeq ++
             summary.sh03ChargingPoint.map(v => row(sh03Key("chargingPoint.checkYourAnswersLabel"), v.format(dateTimeFormat()))).toSeq ++

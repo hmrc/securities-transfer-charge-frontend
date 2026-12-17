@@ -37,8 +37,8 @@ class DetailsOfThisSharePurchaseViewSpec extends ViewBaseSpec {
 
   private val form = formProvider(affinityKey = affinityGroupKeyAgent)
 
-  def view(requireMarketValue:Boolean): Document = Jsoup.parse(
-    viewInstance(form, NormalMode, testBackLinkRoute,requireMarketValue)(fakeRequest, messages).body
+  def view(): Document = Jsoup.parse(
+    viewInstance(form, NormalMode, testBackLinkRoute)(fakeRequest, messages).body
   )
 
   object ExpectedContent {
@@ -48,15 +48,13 @@ class DetailsOfThisSharePurchaseViewSpec extends ViewBaseSpec {
     val saveAndReturn: String = messages("site.save-and-return.button")
     val numberOfShares: String = messages("agent.sh03.detailsOfSharePurchase.numberOfShares")
     val typeOfShares: String = messages("agent.sh03.detailsOfSharePurchase.typeOfShares")
-    val amountPaid: String = messages("agent.sh03.detailsOfSharePurchase.amountPaid")
-    val marketValue: String = messages("agent.sh03.detailsOfSharePurchase.marketValue")
   }
 
   "The DetailsOfThisSharePurchase" - {
 
     "render view" - {
 
-      val doc = view(requireMarketValue = true)
+      val doc = view()
 
       "have the correct title" in {
         doc.title() must include(ExpectedContent.title)
@@ -69,8 +67,22 @@ class DetailsOfThisSharePurchaseViewSpec extends ViewBaseSpec {
       "have the correct input text " in {
         doc.select(".govuk-label").text()  must include(ExpectedContent.numberOfShares)
         doc.select(".govuk-label").text()  must include(ExpectedContent.typeOfShares)
-        doc.select(".govuk-label").text()  must include(ExpectedContent.amountPaid)
-        doc.select(".govuk-label").text()  must include(ExpectedContent.marketValue)
+        doc.select(".govuk-label").eachText() mustBe java.util.List.of(
+          "Number of shares",
+          "Type or class of shares",
+          "Nominal value of each share in pounds"
+        )
+      }
+
+      "have a pound prefix on the nominal value input only" in {
+        doc.select(".govuk-input__prefix").size() mustBe 1
+        doc.select(".govuk-input__prefix").text() mustBe "£"
+        doc.select(".govuk-input__wrapper input").attr("name") mustBe "nominalValue"
+      }
+
+      "not show the amount paid or market value inputs" in {
+        doc.select("input[name=amountPaid]").size() mustBe 0
+        doc.select("input[name=marketValue]").size() mustBe 0
       }
 
       "have a save and continue button" in {
@@ -79,13 +91,6 @@ class DetailsOfThisSharePurchaseViewSpec extends ViewBaseSpec {
 
       "have a save and return button" in {
         doc.select(".govuk-button--secondary").text() mustBe ExpectedContent.saveAndReturn
-      }
-    }
-    "when rendered without marketValue" - {
-      val doc = view(requireMarketValue = false)
-
-      "must not render the market value input" in {
-        doc.select(".govuk-label").text() must not include(ExpectedContent.marketValue)
       }
     }
 

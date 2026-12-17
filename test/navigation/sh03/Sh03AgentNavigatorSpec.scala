@@ -64,8 +64,7 @@ class Sh03AgentNavigatorSpec extends SpecBase with ScalaFutures {
   private val purchaseDetails = DetailsOfThisSharePurchase(
     numberOfShares = 1,
     typeOfShares = "ordinary",
-    amountPaid = BigDecimal(250),
-    marketValue = Some(BigDecimal(50)))
+    nominalValue = BigDecimal(1))
 
   "Sh03AgentNavigator" - {
 
@@ -185,23 +184,61 @@ class Sh03AgentNavigatorSpec extends SpecBase with ScalaFutures {
         }
       }
 
-      "must go from DetailsOfThisSharePurchasePage to MaximumAmountPaidPage is company is a PLC" in {
-        val answers = emptyUserAnswers
-          .set(CompanyDetailsPage, companyDetails)
-          .flatMap(_.set(DetailsOfThisSharePurchasePage, purchaseDetails))
-          .get
+      "must go from DetailsOfThisSharePurchasePage to AmountPaidForSharesPage" in {
+        val answers = emptyUserAnswers.set(DetailsOfThisSharePurchasePage, purchaseDetails).get
         val result = navigator.nextPage(DetailsOfThisSharePurchasePage, NormalMode, answers)(fakeRequest)
+        whenReady(result) { res =>
+          res mustBe sh03AgentSingleRoutes.AmountPaidForSharesController.onPageLoad(NormalMode)
+        }
+      }
+
+      "must go from AmountPaidForSharesPage" - {
+
+        Seq(
+          (true, true, sh03AgentSingleRoutes.TotalMarketValueController.onPageLoad(NormalMode)),
+          (true, false, sh03AgentSingleRoutes.TotalMarketValueController.onPageLoad(NormalMode)),
+          (false, true, sh03AgentSingleRoutes.MaximumAmountPaidController.onPageLoad(NormalMode)),
+          (false, false, sh03AgentSingleRoutes.ChargingPointController.onPageLoad(NormalMode))
+        ).foreach { case (connected, isPlc, expected) =>
+
+          s"to $expected when connected persons is $connected and PLC is $isPlc" in {
+            val answers = emptyUserAnswers
+              .set(CompanyDetailsPage, companyDetails.copy(isPlc = isPlc)).get
+              .set(ConnectedPersonsPage, connected).get
+              .set(AmountPaidForSharesPage, BigDecimal(250)).get
+            val result = navigator.nextPage(AmountPaidForSharesPage, NormalMode, answers)(fakeRequest)
+            whenReady(result) { res =>
+              res mustBe expected
+            }
+          }
+        }
+
+        "to Journey Recovery when company details are missing" in {
+          val answers = emptyUserAnswers
+            .set(ConnectedPersonsPage, false).get
+            .set(AmountPaidForSharesPage, BigDecimal(250)).get
+          val result = navigator.nextPage(AmountPaidForSharesPage, NormalMode, answers)(fakeRequest)
+          whenReady(result) { res =>
+            res mustBe navigator.defaultPage
+          }
+        }
+      }
+
+      "must go from TotalMarketValuePage to MaximumAmountPaidPage when company is a PLC" in {
+        val answers = emptyUserAnswers
+          .set(CompanyDetailsPage, companyDetails).get
+          .set(TotalMarketValuePage, BigDecimal(50)).get
+        val result = navigator.nextPage(TotalMarketValuePage, NormalMode, answers)(fakeRequest)
         whenReady(result) { res =>
           res mustBe sh03AgentSingleRoutes.MaximumAmountPaidController.onPageLoad(NormalMode)
         }
       }
 
-      "must go from DetailsOfThisSharePurchasePage to ChargingPointPage is company is not a PLC" in {
+      "must go from TotalMarketValuePage to ChargingPointPage when company is not a PLC" in {
         val answers = emptyUserAnswers
-          .set(CompanyDetailsPage, companyDetails.copy(isPlc = false))
-          .flatMap(_.set(DetailsOfThisSharePurchasePage, purchaseDetails))
-          .get
-        val result = navigator.nextPage(DetailsOfThisSharePurchasePage, NormalMode, answers)(fakeRequest)
+          .set(CompanyDetailsPage, companyDetails.copy(isPlc = false)).get
+          .set(TotalMarketValuePage, BigDecimal(50)).get
+        val result = navigator.nextPage(TotalMarketValuePage, NormalMode, answers)(fakeRequest)
         whenReady(result) { res =>
           res mustBe sh03AgentSingleRoutes.ChargingPointController.onPageLoad(NormalMode)
         }
@@ -296,6 +333,32 @@ class Sh03AgentNavigatorSpec extends SpecBase with ScalaFutures {
   }
 
   "in Check mode" - {
+
+    "must go from ConnectedPersonsPage to TotalMarketValuePage when answer is true and no market value has been provided" in {
+      val answers = emptyUserAnswers.set(ConnectedPersonsPage, true).get
+      val result = navigator.nextPage(ConnectedPersonsPage, CheckMode, answers)(fakeRequest)
+      whenReady(result) { res =>
+        res mustBe sh03AgentSingleRoutes.TotalMarketValueController.onPageLoad(CheckMode)
+      }
+    }
+
+    "must go from ConnectedPersonsPage to the Check Your Answers page when answer is true and a market value has been provided" in {
+      val answers = emptyUserAnswers
+        .set(ConnectedPersonsPage, true).get
+        .set(TotalMarketValuePage, BigDecimal(50)).get
+      val result = navigator.nextPage(ConnectedPersonsPage, CheckMode, answers)(fakeRequest)
+      whenReady(result) { res =>
+        res mustBe cyaPage
+      }
+    }
+
+    "must go from ConnectedPersonsPage to the Check Your Answers page when answer is false" in {
+      val answers = emptyUserAnswers.set(ConnectedPersonsPage, false).get
+      val result = navigator.nextPage(ConnectedPersonsPage, CheckMode, answers)(fakeRequest)
+      whenReady(result) { res =>
+        res mustBe cyaPage
+      }
+    }
 
     "must go from a page that doesn't exist in the edit route map to CheckYourAnswers" in {
 
@@ -428,9 +491,26 @@ class Sh03AgentNavigatorSpec extends SpecBase with ScalaFutures {
       result mustBe sh03AgentSingleRoutes.WhatReliefAreYouApplyingForController.onPageLoad(NormalMode)
     }
 
-    "must go from the MaximumAmountPaidPage to DetailsOfThisSharePurchasePage" in {
-      val result = navigator.previousPage(MaximumAmountPaidPage, NormalMode, emptyUserAnswers)
+    "must go from the AmountPaidForSharesPage to DetailsOfThisSharePurchasePage" in {
+      val result = navigator.previousPage(AmountPaidForSharesPage, NormalMode, emptyUserAnswers)
       result mustBe sh03AgentSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad(NormalMode)
+    }
+
+    "must go from the TotalMarketValuePage to AmountPaidForSharesPage" in {
+      val result = navigator.previousPage(TotalMarketValuePage, NormalMode, emptyUserAnswers)
+      result mustBe sh03AgentSingleRoutes.AmountPaidForSharesController.onPageLoad(NormalMode)
+    }
+
+    "must go from the MaximumAmountPaidPage to TotalMarketValuePage when connected persons is true" in {
+      val answers = emptyUserAnswers.set(ConnectedPersonsPage, true).get
+      val result = navigator.previousPage(MaximumAmountPaidPage, NormalMode, answers)
+      result mustBe sh03AgentSingleRoutes.TotalMarketValueController.onPageLoad(NormalMode)
+    }
+
+    "must go from the MaximumAmountPaidPage to AmountPaidForSharesPage when connected persons is false" in {
+      val answers = emptyUserAnswers.set(ConnectedPersonsPage, false).get
+      val result = navigator.previousPage(MaximumAmountPaidPage, NormalMode, answers)
+      result mustBe sh03AgentSingleRoutes.AmountPaidForSharesController.onPageLoad(NormalMode)
     }
 
     "must go from the MinimumAmountPaidPage to MaximumAmountPaidPage" in {
@@ -444,10 +524,20 @@ class Sh03AgentNavigatorSpec extends SpecBase with ScalaFutures {
       result mustBe sh03AgentSingleRoutes.MinimumAmountPaidController.onPageLoad(NormalMode)
     }
 
-    "must go from the ChargingPointPage to DetailsOfThisSharePurchasePage when company is not a PLC" in {
-      val answers = emptyUserAnswers.set(CompanyDetailsPage, companyDetails.copy(isPlc = false)).get
+    "must go from the ChargingPointPage to TotalMarketValuePage when company is not a PLC and connected persons is true" in {
+      val answers = emptyUserAnswers
+        .set(CompanyDetailsPage, companyDetails.copy(isPlc = false)).get
+        .set(ConnectedPersonsPage, true).get
       val result = navigator.previousPage(ChargingPointPage, NormalMode, answers)
-      result mustBe sh03AgentSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad(NormalMode)
+      result mustBe sh03AgentSingleRoutes.TotalMarketValueController.onPageLoad(NormalMode)
+    }
+
+    "must go from the ChargingPointPage to AmountPaidForSharesPage when company is not a PLC and connected persons is false" in {
+      val answers = emptyUserAnswers
+        .set(CompanyDetailsPage, companyDetails.copy(isPlc = false)).get
+        .set(ConnectedPersonsPage, false).get
+      val result = navigator.previousPage(ChargingPointPage, NormalMode, answers)
+      result mustBe sh03AgentSingleRoutes.AmountPaidForSharesController.onPageLoad(NormalMode)
     }
 
     "must go from the SubmissionProcessingErrorPage back to Check your answers" in {
@@ -498,6 +588,48 @@ class Sh03AgentNavigatorSpec extends SpecBase with ScalaFutures {
     "must go from the BulkCompanyDetailsPage to BulkCheckYourAnswersPage in CheckMode" in {
       val result = navigator.previousPage(BulkCompanyDetailsPage, CheckMode, emptyUserAnswers)
       result mustBe sh03AgentBulkRoutes.CheckYourAnswersController.onPageLoad()
+    }
+  }
+
+  "UserAnswersValidator" - {
+
+    def completeAnswers(connected: Boolean): UserAnswers = {
+      val answers = emptyUserAnswers
+        .set(AgentReferencePage, AgentReference(Some("Ref-1234"))).get
+        .set(CompanyDetailsPage, companyDetails).get
+        .set(ReasonForPurchasePage, ReasonForPurchase.ForCancellation).get
+        .set(TreasurySharesPage, true).get
+        .set(ConnectedPersonsPage, connected).get
+        .set(ApplyingForReliefPage, false).get
+        .set(DetailsOfThisSharePurchasePage, purchaseDetails).get
+        .set(AmountPaidForSharesPage, BigDecimal(250)).get
+        .set(MaximumAmountPaidPage, BigDecimal(350)).get
+        .set(MinimumAmountPaidPage, BigDecimal(100)).get
+        .set(ChargingPointPage, LocalDate.now()).get
+        .set(RoleAtPurchasingCompanyPage, RoleAtPurchasingCompany(role = "Director", uksOrgan = None)).get
+      if (connected) answers.set(TotalMarketValuePage, BigDecimal(50)).get else answers
+    }
+
+    "must return Right(true) for a complete and valid set of user answers" in {
+      val result = navigator.userAnswersValidator.validate(completeAnswers(connected = true))(fakeRequest).futureValue
+      result mustBe Right(true)
+    }
+
+    "must return Left(Call) to AmountPaidForSharesPage when the amount paid for the shares is missing" in {
+      val answers = completeAnswers(connected = false).remove(AmountPaidForSharesPage).get
+      val result = navigator.userAnswersValidator.validate(answers)(fakeRequest).futureValue
+      result mustBe Left(sh03AgentSingleRoutes.AmountPaidForSharesController.onPageLoad(CheckMode))
+    }
+
+    "must return Left(Call) to TotalMarketValuePage when ConnectedPersons is true but the market value is missing" in {
+      val answers = completeAnswers(connected = true).remove(TotalMarketValuePage).get
+      val result = navigator.userAnswersValidator.validate(answers)(fakeRequest).futureValue
+      result mustBe Left(sh03AgentSingleRoutes.TotalMarketValueController.onPageLoad(CheckMode))
+    }
+
+    "must return Right(true) when ConnectedPersons is false and there is no market value" in {
+      val result = navigator.userAnswersValidator.validate(completeAnswers(connected = false))(fakeRequest).futureValue
+      result mustBe Right(true)
     }
   }
 }
