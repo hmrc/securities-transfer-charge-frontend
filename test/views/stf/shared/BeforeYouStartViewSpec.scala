@@ -36,20 +36,24 @@ class BeforeYouStartViewSpec extends ViewBaseSpec {
   private def view(affinityKey: String): Document =
     Jsoup.parse(viewInstance(affinityKey)(fakeRequest, messages).body)
 
-  // Content from STOSB-2664 (agent), STOSB-2665 (business) and STOSB-2666 (individual).
   private object ExpectedContent {
     val title    = "Before you start - Tell us about a securities transfer - Securities Transfers Charge - GOV.UK"
     val caption  = "Tell us about a securities transfer"
     val heading  = "Before you start"
     val p1       = "Use this online service to report a securities transfer and pay any tax due. You do not need to send us a stock transfer form."
-    val p2       = "How to report a transfer:"
-    val step2    = "Pay the tax due within 30 days of the charging point."
-    val p3       = "Once your payment has been processed, a transfer reference number will be generated for each transfer. Use this to confirm the transfers have been reported to HMRC and the tax paid."
+    val p2       = "How to use the service:"
+    val step3    = "Download a digital confirmation of your submission containing details of each transfer, use it to confirm they have been reported to HMRC and the tax paid."
 
     val step1: Map[String, String] = Map(
-      "individual" -> "Tell us about the securities being transferred. This includes how much you paid (the consideration), the type of securities and if you’re applying for a relief.",
-      "org"        -> "Tell us about the seller and the securities being transferred. This includes the consideration, type of securities and if the business is applying for a relief.",
-      "agent"      -> "Tell us about the buyer, seller, and the securities. This includes the consideration, type of securities and if the buyer is applying for a relief."
+      "agent"      -> "Tell us about the transfer - this includes information about the buyer, seller, the securities and the consideration.",
+      "org"        -> "Tell us about the transfer - this includes information about the seller, the securities and the consideration.",
+      "individual" -> "Tell us about the transfer - this includes information about the seller, how much you paid for the securities, and the type of securities."
+    )
+
+    val step2: Map[String, String] = Map(
+      "agent"      -> "Pay the tax due within 30 days of the charging point. Once payment has processed, transfer reference numbers will be issued for each transfer, for example STT-123456789.",
+      "org"        -> "Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-123456789.",
+      "individual" -> "Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-123456789."
     )
   }
 
@@ -74,12 +78,20 @@ class BeforeYouStartViewSpec extends ViewBaseSpec {
         }
 
         "must have the correct paragraphs" in {
-          doc.paras.take(3) mustBe List(ExpectedContent.p1, ExpectedContent.p2, ExpectedContent.p3)
+          doc.select("main p.govuk-body").asScala.map(_.text).toList.take(2) mustBe List(ExpectedContent.p1, ExpectedContent.p2)
         }
 
         "must list the steps for this affinity, in order" in {
           doc.select("main ol.govuk-list--number li").asScala.map(_.text).toList mustBe
-            List(ExpectedContent.step1(affinityKey), ExpectedContent.step2)
+            List(ExpectedContent.step1(affinityKey), ExpectedContent.step2(affinityKey), ExpectedContent.step3)
+        }
+
+        "must show the steps straight after the 'how to use the service' paragraph" in {
+          doc.select("main p.govuk-body, main ol").asScala.map(_.tagName).toList.take(3) mustBe List("p", "p", "ol")
+        }
+
+        "must not show any message keys" in {
+          doc.select("main").text() must not include "beforeYouStart"
         }
 
         "must have a back link that goes to the previous page" in {
