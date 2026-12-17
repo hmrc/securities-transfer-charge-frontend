@@ -1605,9 +1605,9 @@ stf.beforeYouStart.p2 = How to use the service:
 agent.stf.beforeYouStart.step1 = Tell us about the transfer - this includes information about the buyer, seller, the securities and the consideration.
 org.stf.beforeYouStart.step1 = Tell us about the transfer - this includes information about the seller, the securities and the consideration.
 individual.stf.beforeYouStart.step1 = Tell us about the transfer - this includes information about the seller, how much you paid for the securities, and the type of securities.
-agent.stf.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point. Once payment has processed, transfer reference numbers will be issued for each transfer, for example STT-1234567890.
-org.stf.beforeYouStart.step2 = Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-1234567890.
-individual.stf.beforeYouStart.step2 = Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-1234567890.
+agent.stf.beforeYouStart.step2 = Pay the tax due within 30 days of the charging point. Once payment has processed, transfer reference numbers will be issued for each transfer, for example STT-123456789.
+org.stf.beforeYouStart.step2 = Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-123456789.
+individual.stf.beforeYouStart.step2 = Pay any tax due within 30 days of the charging point. Once payment has been processed, transfer reference numbers will be issued for each transfer, for example, STT-123456789.
 stf.beforeYouStart.step3 = Download a digital confirmation of your submission containing details of each transfer, use it to confirm they have been reported to HMRC and the tax paid.
 
 submissionProcessingError.title = Your submission was not processed
