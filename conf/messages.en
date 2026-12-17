@@ -1238,8 +1238,8 @@ org.sh03.detailsOfThisTransfer.numberOfShares.change.hidden = Change number of s
 org.sh03.detailsOfThisTransfer.typeOfShares.change.hidden = Change type or class of shares
 org.sh03.detailsOfThisTransfer.nominalValue.change.hidden = Change nominal value of each share
 
-org.sh03.amountPaidForShares.title = How much did the business pay for the shares?
-org.sh03.amountPaidForShares.heading = How much did the business pay for the shares?
+org.sh03.amountPaidForShares.title = How much did the buyer pay for the shares?
+org.sh03.amountPaidForShares.heading = How much did the buyer pay for the shares?
 org.sh03.amountPaidForShares.p1 = Enter the total amount of consideration given in exchange for the shares.
 org.sh03.amountPaidForShares.p2 = You do not need to provide details about conversion or exchange rates, or how valuations of non-monetary items were reached.
 org.sh03.amountPaidForShares.hint = For example, £600 or £193.54

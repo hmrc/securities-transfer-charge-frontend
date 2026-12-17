@@ -47,11 +47,11 @@ class AmountPaidForSharesViewSpec extends ViewBaseSpec {
       val doc = view()
 
       "have the correct title" in {
-        doc.title() mustBe "How much did the business pay for the shares? - Share buyback (SH03) - Tell us about a security transfer - GOV.UK"
+        doc.title() mustBe "How much did the buyer pay for the shares? - Share buyback (SH03) - Tell us about a security transfer - GOV.UK"
       }
 
       "have the correct heading" in {
-        doc.select("h1").text() mustBe "How much did the business pay for the shares?"
+        doc.select("h1").text() mustBe "How much did the buyer pay for the shares?"
       }
 
       "have the correct body paragraphs" in {
@@ -70,6 +70,12 @@ class AmountPaidForSharesViewSpec extends ViewBaseSpec {
 
       "have a back link" in {
         doc.select(".govuk-back-link").attr("href") mustBe testBackLinkRoute.url
+      }
+
+      "not restrict the money input to whole numbers, so a decimal point can be typed on mobile" in {
+        val input = doc.select("input[name=value]")
+        input.attr("inputmode") must not be "numeric"
+        input.hasAttr("pattern") mustBe false
       }
 
       "have a save and continue button" in {

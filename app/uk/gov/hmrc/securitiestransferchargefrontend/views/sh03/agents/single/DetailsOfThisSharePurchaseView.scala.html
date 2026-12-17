@@ -61,7 +61,6 @@
                 field = form("nominalValue"),
                 label = LabelViewModel(messages("agent.sh03.detailsOfSharePurchase.nominalValue"))
             )
-            .asNumeric()
             .withWidth(Fixed10)
             .withPrefix(PrefixOrSuffix(content = Text("£")))
         )

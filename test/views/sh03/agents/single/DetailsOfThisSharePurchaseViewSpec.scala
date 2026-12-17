@@ -85,6 +85,12 @@ class DetailsOfThisSharePurchaseViewSpec extends ViewBaseSpec {
         doc.select("input[name=marketValue]").size() mustBe 0
       }
 
+      "not restrict the money input to whole numbers, so a decimal point can be typed on mobile" in {
+        val input = doc.select("input[name=nominalValue]")
+        input.attr("inputmode") must not be "numeric"
+        input.hasAttr("pattern") mustBe false
+      }
+
       "have a save and continue button" in {
         doc.select(".govuk-button").first().text() mustBe ExpectedContent.saveAndContinue
       }
