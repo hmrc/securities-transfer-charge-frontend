@@ -268,7 +268,8 @@ object Fixtures {
     maxSharePrice = Some("1000"),
     sharePurchaseReason = Some("cancellation"),
     purchaseForCancellation = Some(true),
-    purchasingShares = Some(true)
+    purchasingShares = Some(true),
+    nominalValue = Some("500")
   )
 
   val testValidatedStcRow = ValidatedStcRow(testParsedStcRow, List.empty)

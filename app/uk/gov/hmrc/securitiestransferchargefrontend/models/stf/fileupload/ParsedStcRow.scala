@@ -54,7 +54,8 @@ case class ParsedStcRow(
                          minSharePrice: Option[String],
                          maxSharePrice: Option[String],
                          sharePurchaseReason: Option[String],
-                         purchaseForCancellation: Option[Boolean]
+                         purchaseForCancellation: Option[Boolean],
+                         nominalValue: Option[String]
                        )
 
 object ParsedStcRow {
