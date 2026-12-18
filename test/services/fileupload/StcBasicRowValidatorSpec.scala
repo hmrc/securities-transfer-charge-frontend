@@ -101,7 +101,8 @@ class StcBasicRowValidatorSpec extends SpecBase {
       "purchasedForCancellation",
       "minSharePrice",
       "maxSharePrice",
-      "purchasingShares"
+      "purchasingShares",
+      "nominalValue"
     ))
 
   "StcBasicRowValidator.validate" - {
@@ -390,7 +391,8 @@ class StcBasicRowValidatorSpec extends SpecBase {
           sharePurchaseReason = Some("cancellation"),
           purchaseForCancellation = Some(true),
           connectedPersons = Some(true),
-          applyingForRelief = Some(false)
+          applyingForRelief = Some(false),
+          nominalValue = Some("1.00")
         )
         val result = validator.validate(validSh03Row, StcTemplate.SH03, "agent", JourneyType.SH03)
         result mustBe Seq.empty
@@ -410,6 +412,47 @@ class StcBasicRowValidatorSpec extends SpecBase {
           StcTemplate.SH03, "agent", JourneyType.SH03
         )
         result.exists(e => e.fieldName == "sharePurchaseReason" && e.message == messages("sharePurchaseReason.invalid")) mustBe true
+      }
+
+      "Nominal Value" - {
+
+        def nominalValueErrors(value: Option[String]): Seq[StcRowValidationError] =
+          validator.validate(validRow.copy(nominalValue = value), StcTemplate.SH03, "agent", JourneyType.SH03)
+            .filter(_.fieldName == "nominalValue")
+
+        "return a required error when missing" in {
+          nominalValueErrors(None).map(_.message) mustBe Seq(messages("nominalValue.error.required"))
+        }
+
+        "return an invalid error when it is not a number" in {
+          nominalValueErrors(Some("abc")).map(_.message) mustBe Seq(messages("nominalValue.error.invalid"))
+        }
+
+        "return an invalid error when it has more than two decimal places" in {
+          nominalValueErrors(Some("1.234")).map(_.message) mustBe Seq(messages("nominalValue.error.invalid"))
+        }
+
+        "return a maximum error when it is above £999,999,999" in {
+          nominalValueErrors(Some("999999999.01")).map(_.message) mustBe Seq(messages("nominalValue.error.maximum"))
+        }
+
+        "return a minimum error when it is below £0.01" in {
+          nominalValueErrors(Some("0")).map(_.message) mustBe Seq(messages("nominalValue.error.minimum"))
+        }
+
+        "point the error at the nominalValue column" in {
+          nominalValueErrors(None).map(_.columnIndex) mustBe Seq(columnIndex.find("nominalValue").value)
+        }
+
+        "accept the smallest and largest allowed values" in {
+          nominalValueErrors(Some("0.01")) mustBe empty
+          nominalValueErrors(Some("999999999")) mustBe empty
+        }
+
+        "not be checked for STF uploads" in {
+          validator.validate(validRow.copy(nominalValue = None), StcTemplate.STF, affinityGroupKeyInd, JourneyType.STF)
+            .exists(_.fieldName == "nominalValue") mustBe false
+        }
       }
 
       "Min Share Price" - {

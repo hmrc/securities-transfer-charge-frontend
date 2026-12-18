@@ -86,7 +86,8 @@ class StcBasicRowValidator @Inject()(
       validateMinSharePrice(row) ++
       validateSharePurchaseReason(row) ++
       validateConnectedPersons(row, affinityKey) ++
-      validateApplyingForRelief(row, affinityKey)
+      validateApplyingForRelief(row, affinityKey) ++
+      validateNominalValue(row)
 
   def validateAgentSTF(row: ParsedStcRow, affinityKey: String, journeyTypeString: String)(implicit cols: ColumnIndexBuilder): Seq[StcRowValidationError] =
     validateNameOfBuyer(row) ++
@@ -554,6 +555,19 @@ class StcBasicRowValidator @Inject()(
     row.purchasingShares match {
       case Some(_) => Seq.empty
       case None => Seq(support.error(row.rowNumber, "purchasingShares", messages(s"$affinityKey.fileUpload.error.purchasingShares.invalid")))
+    }
+  }
+
+  private def validateNominalValue(row: ParsedStcRow)(implicit cols: ColumnIndexBuilder): Seq[StcRowValidationError] = {
+    def error(key: String) = Seq(support.error(row.rowNumber, "nominalValue", messages(s"nominalValue.error.$key")))
+
+    row.nominalValue.map(raw => Try(BigDecimal(raw)).toOption) match {
+      case None                                     => error("required")
+      case Some(None)                               => error("invalid")
+      case Some(Some(v)) if v.scale > 2             => error("invalid")
+      case Some(Some(v)) if v > support.maxCurrency => error("maximum")
+      case Some(Some(v)) if v < support.minCurrency => error("minimum")
+      case _                                        => Seq.empty
     }
   }
 }

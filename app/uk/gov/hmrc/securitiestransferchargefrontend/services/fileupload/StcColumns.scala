@@ -51,4 +51,5 @@ object StcColumns {
   val buyerPostcode = "buyerPostcode"
   val buyerCountry = "buyerCountry"
   val buyerName = "buyerName"
+  val nominalValue = "nominalValue"
 }
