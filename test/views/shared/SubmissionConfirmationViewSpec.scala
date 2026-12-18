@@ -14,29 +14,29 @@
  * limitations under the License.
  */
 
-package views.stf.shared
+package views.shared
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.Application
-import uk.gov.hmrc.securitiestransferchargefrontend.models.StfConfirmationState.*
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, StfConfirmationState, StfConfirmationViewModel}
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.stf.shared.StfConfirmationView
+import uk.gov.hmrc.securitiestransferchargefrontend.models.SubmissionConfirmationState.*
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, SubmissionConfirmationState, SubmissionConfirmationViewModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.views.html.shared.SubmissionConfirmationView
 import views.ViewBaseSpec
 
-class StfConfirmationViewSpec extends ViewBaseSpec {
+class SubmissionConfirmationViewSpec extends ViewBaseSpec {
 
   override def fakeApplication(): Application = applicationBuilder().build()
 
-  private val viewInstance = app.injector.instanceOf[StfConfirmationView]
+  private val viewInstance = app.injector.instanceOf[SubmissionConfirmationView]
 
-  private def model(state: StfConfirmationState, utrn: Option[String] = None, isBulk: Boolean = false, journeyType: JourneyType = JourneyType.STF) =
-    StfConfirmationViewModel(state, "STT-55434578", "£10.10", "23 June 2026", utrn, "1 June 2026", journeyType, isBulk)
+  private def model(state: SubmissionConfirmationState, utrn: Option[String] = None, isBulk: Boolean = false, journeyType: JourneyType = JourneyType.STF) =
+    SubmissionConfirmationViewModel(state, "STT-55434578", "£10.10", "23 June 2026", utrn, "1 June 2026", journeyType, isBulk)
 
-  private def render(vm: StfConfirmationViewModel): Document =
+  private def render(vm: SubmissionConfirmationViewModel): Document =
     Jsoup.parse(viewInstance(vm)(fakeRequest, messages).body)
 
-  "StfConfirmationView" - {
+  "SubmissionConfirmationView" - {
 
     "state A" - {
       val doc = render(model(TaxDueNoPenalties))
@@ -127,7 +127,7 @@ class StfConfirmationViewSpec extends ViewBaseSpec {
     }
 
     "SH03 single" - {
-      def sh03(state: StfConfirmationState, utrn: Option[String] = None) =
+      def sh03(state: SubmissionConfirmationState, utrn: Option[String] = None) =
         render(model(state, utrn, journeyType = JourneyType.SH03))
 
       "uses the share buyback title" in {
@@ -155,7 +155,7 @@ class StfConfirmationViewSpec extends ViewBaseSpec {
       }
   
     "SH03 bulk" - {
-      def sh03Bulk(state: StfConfirmationState) =
+      def sh03Bulk(state: SubmissionConfirmationState) =
         render(model(state, isBulk = true, journeyType = JourneyType.SH03))
 
       "uses the share buyback title" in {

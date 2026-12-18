@@ -24,12 +24,11 @@ import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.{StcAuthEnrolledAction, StcDataRequiredAction, StcDataRetrievalAction}
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{ConfirmationViewModel, StfConfirmationState, StfConfirmationViewModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{ConfirmationViewModel, SubmissionConfirmationState, SubmissionConfirmationViewModel}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.BulkConfirmationDetails
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.BulkConfirmationDetailsPage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{SessionRepository, TransactionResponseRepository}
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.shared.ConfirmationView
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.stf.shared.StfConfirmationView
+import uk.gov.hmrc.securitiestransferchargefrontend.views.html.shared.{ConfirmationView, SubmissionConfirmationView}
 
 import javax.inject.{Inject, Named}
 import scala.concurrent.{ExecutionContext, Future}
@@ -42,7 +41,7 @@ class ConfirmationController @Inject()(
                                         sessionRepository: SessionRepository,
                                         transactionResponseRepository: TransactionResponseRepository,
                                         view: ConfirmationView,
-                                        stfView: StfConfirmationView
+                                        submissionView: SubmissionConfirmationView
                                       )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
   // STF and SH03, single and bulk, share one page: states A, C and D at /submission-confirmation, and state B
@@ -56,21 +55,21 @@ class ConfirmationController @Inject()(
       val userAnswers = request.userAnswers
       val isBulk      = userAnswers.get(BulkConfirmationDetailsPage).isDefined
 
-      stf(processedPage, isBulk)
+      submission(processedPage, isBulk)
     }
 
-  private def stf(processedPage: Boolean, isBulk: Boolean)(implicit request: StcDataRequest[AnyContent]): Future[Result] = {
+  private def submission(processedPage: Boolean, isBulk: Boolean)(implicit request: StcDataRequest[AnyContent]): Future[Result] = {
     implicit val lang: Lang = messagesApi.preferred(request).lang
     val userAnswers = request.userAnswers
 
     transactionResponseRepository.retrieve(userAnswers.submissionId).map { response =>
-      val viewModel   = StfConfirmationViewModel(response)(userAnswers.journeyType, isBulk)
-      val isProcessed = viewModel.state == StfConfirmationState.NoTaxDueNoPenalties
+      val viewModel   = SubmissionConfirmationViewModel(response)(userAnswers.journeyType, isBulk)
+      val isProcessed = viewModel.state == SubmissionConfirmationState.NoTaxDueNoPenalties
 
       // The session is only cleared when the page is shown, so the redirect below still has the user answers.
       if isProcessed == processedPage then
         sessionRepository.clear(userAnswers.userId)
-        Ok(stfView(viewModel))
+        Ok(submissionView(viewModel))
       else if isProcessed then Redirect(routes.ConfirmationController.onSubmissionProcessed())
       else Redirect(routes.ConfirmationController.onPageLoad())
     }.recoverWith {

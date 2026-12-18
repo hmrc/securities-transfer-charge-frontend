@@ -14,8 +14,8 @@
  * limitations under the License.
  *@
 
-@import uk.gov.hmrc.securitiestransferchargefrontend.models.StfConfirmationViewModel
-@import uk.gov.hmrc.securitiestransferchargefrontend.models.StfConfirmationState.*
+@import uk.gov.hmrc.securitiestransferchargefrontend.models.SubmissionConfirmationViewModel
+@import uk.gov.hmrc.securitiestransferchargefrontend.models.SubmissionConfirmationState.*
 @import uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.shared.routes
 @import uk.gov.hmrc.securitiestransferchargefrontend.controllers.dashboard.routes as dashboardRoutes
 @import uk.gov.hmrc.govukfrontend.views.html.components._
@@ -27,38 +27,38 @@
     govukSummaryList: GovukSummaryList
 )
 
-@(viewModel: StfConfirmationViewModel)(implicit request: Request[_], messages: Messages)
+@(viewModel: SubmissionConfirmationViewModel)(implicit request: Request[_], messages: Messages)
 
 @bulkSuffix = @{ viewModel.wording }
 
 @viewSubmissionUrl = @{ dashboardRoutes.SubmissionDetailsController.onPageLoad(viewModel.submissionId).url }
 
-@layout(pageTitle = titleNoForm(messages("stfConfirmation.title"), Some("stfConfirmation.section" + bulkSuffix)), showBackLink = false) {
+@layout(pageTitle = titleNoForm(messages("submissionConfirmation.title"), Some("submissionConfirmation.section" + bulkSuffix)), showBackLink = false) {
 
     @if(viewModel.state == NoTaxDueNoPenalties) {
 
         @govukPanel(Panel(
-            title   = Text(messages("stfConfirmation.processed.heading")),
-            content = Text(messages("stfConfirmation.processed.panel"))
+            title   = Text(messages("submissionConfirmation.processed.heading")),
+            content = Text(messages("submissionConfirmation.processed.panel"))
         ))
 
-        <h2 class="govuk-heading-m">@messages("stfConfirmation.processed.nextSteps")</h2>
+        <h2 class="govuk-heading-m">@messages("submissionConfirmation.processed.nextSteps")</h2>
 
         <p class="govuk-body">
-            <a id="view-transfer-confirmation" class="govuk-link" href="#">@messages("stfConfirmation.processed.link")</a>
-            @messages("stfConfirmation.processed.nextSteps.p1" + bulkSuffix)
+            <a id="view-transfer-confirmation" class="govuk-link" href="#">@messages("submissionConfirmation.processed.link")</a>
+            @messages("submissionConfirmation.processed.nextSteps.p1" + bulkSuffix)
         </p>
 
-        <h2 class="govuk-heading-m">@messages("stfConfirmation.processed.details")</h2>
+        <h2 class="govuk-heading-m">@messages("submissionConfirmation.processed.details")</h2>
 
         @govukSummaryList(SummaryList(
             rows = Seq(
                 SummaryListRow(
-                    key   = Key(content = Text(messages("stfConfirmation.submissionId"))),
+                    key   = Key(content = Text(messages("submissionConfirmation.submissionId"))),
                     value = Value(content = Text(viewModel.submissionId))
                 ),
                 SummaryListRow(
-                    key   = Key(content = Text(messages("stfConfirmation.submissionDate"))),
+                    key   = Key(content = Text(messages("submissionConfirmation.submissionDate"))),
                     value = Value(content = Text(viewModel.submissionDate))
                 )
             )
@@ -72,50 +72,50 @@
 
       <div class="stc-payment-panel" id="payment-panel">
 
-        <h1 class="govuk-heading-l">@messages("stfConfirmation.totalToPay", viewModel.totalToPay)</h1>
+        <h1 class="govuk-heading-l">@messages("submissionConfirmation.totalToPay", viewModel.totalToPay)</h1>
 
         @if(viewModel.state == TaxDueAndPenalties) {
-            <p class="govuk-body">@messages("stfConfirmation.includes.taxAndPenalties" + bulkSuffix)</p>
+            <p class="govuk-body">@messages("submissionConfirmation.includes.taxAndPenalties" + bulkSuffix)</p>
         }
         @if(viewModel.state == NoTaxDuePenaltiesDue) {
-            <p class="govuk-body">@messages("stfConfirmation.includes.penalties")</p>
+            <p class="govuk-body">@messages("submissionConfirmation.includes.penalties")</p>
         }
 
         @if(viewModel.state != NoTaxDuePenaltiesDue) {
-            <p class="govuk-body">@messages("stfConfirmation.paymentDueBy", viewModel.paymentDueBy)</p>
+            <p class="govuk-body">@messages("submissionConfirmation.paymentDueBy", viewModel.paymentDueBy)</p>
         }
 
-        <p class="govuk-body">@messages("stfConfirmation.submissionId.line", viewModel.submissionId)</p>
+        <p class="govuk-body">@messages("submissionConfirmation.submissionId.line", viewModel.submissionId)</p>
 
         @if(!viewModel.isBulk || viewModel.state != NoTaxDuePenaltiesDue) {
             <p class="govuk-body">
-                @messages("stfConfirmation.transferReference.line" + bulkSuffix,
-                    viewModel.transferReference.getOrElse(messages("stfConfirmation.transferReference.notIssued")))
+                @messages("submissionConfirmation.transferReference.line" + bulkSuffix,
+                    viewModel.transferReference.getOrElse(messages("submissionConfirmation.transferReference.notIssued")))
             </p>
         }
 
         @viewModel.state match {
             case TaxDueAndPenalties => {
-                <p class="govuk-body">@messages("stfConfirmation.afterPayment.c.p1" + bulkSuffix)</p>
-                <p class="govuk-body">@messages("stfConfirmation.afterPayment.c.p2" + bulkSuffix)</p>
+                <p class="govuk-body">@messages("submissionConfirmation.afterPayment.c.p1" + bulkSuffix)</p>
+                <p class="govuk-body">@messages("submissionConfirmation.afterPayment.c.p2" + bulkSuffix)</p>
             }
             case TaxDueNoPenalties => {
-                <p class="govuk-body">@messages("stfConfirmation.afterPayment.a.p1" + bulkSuffix)</p>
-                <p class="govuk-body">@messages("stfConfirmation.afterPayment.a.p2" + bulkSuffix)</p>
+                <p class="govuk-body">@messages("submissionConfirmation.afterPayment.a.p1" + bulkSuffix)</p>
+                <p class="govuk-body">@messages("submissionConfirmation.afterPayment.a.p2" + bulkSuffix)</p>
             }
             case _ => {
-                <p class="govuk-body">@messages("stfConfirmation.afterPayment.d" + bulkSuffix)</p>
+                <p class="govuk-body">@messages("submissionConfirmation.afterPayment.d" + bulkSuffix)</p>
             }
         }
 
         <div class="govuk-button-group">
             @govukButton(
-                ButtonViewModel(Text(messages("stfConfirmation.button.pay")))
+                ButtonViewModel(Text(messages("submissionConfirmation.button.pay")))
                     .withCssClass("govuk-button--inverse")
                     .asLink(routes.PaySubmissionController.onPageLoad().url)
                     .withAttribute("id" -> "continue-to-payment")
             )
-            <a id="view-submission" class="govuk-link" href="@viewSubmissionUrl">@messages("stfConfirmation.viewSubmission")</a>
+            <a id="view-submission" class="govuk-link" href="@viewSubmissionUrl">@messages("submissionConfirmation.viewSubmission")</a>
         </div>
       </div>
     }

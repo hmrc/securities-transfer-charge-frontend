@@ -26,12 +26,12 @@ import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, StfConfirmationViewModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, SubmissionConfirmationViewModel}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{BulkConfirmationDetails, StcChargeSuccess}
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.BulkConfirmationDetailsPage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.TransactionResponseRepository
 import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.stf.shared.StfConfirmationView
+import uk.gov.hmrc.securitiestransferchargefrontend.views.html.shared.SubmissionConfirmationView
 
 import java.time.LocalDate
 import scala.concurrent.Future
@@ -70,10 +70,10 @@ class ConfirmationControllerSpec extends SpecBase with MockitoSugar with BeforeA
         implicit val lang: Lang = msgs.lang
 
         val request = FakeRequest(GET, routes.ConfirmationController.onPageLoad().url)
-        val view = application.injector.instanceOf[StfConfirmationView]
+        val view = application.injector.instanceOf[SubmissionConfirmationView]
         val result = route(application, request).value
 
-        val viewModel = StfConfirmationViewModel(responseSuccess)(JourneyType.STF, isBulk = false)
+        val viewModel = SubmissionConfirmationViewModel(responseSuccess)(JourneyType.STF, isBulk = false)
 
         status(result) mustEqual OK
         contentAsString(result) mustEqual view(viewModel)(request, messages(application)).toString
