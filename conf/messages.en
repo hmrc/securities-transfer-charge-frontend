@@ -1622,8 +1622,3 @@ nominalValue.error.invalid = The nominal value of each share must be a number an
 nominalValue.error.minimum = The nominal value of each share must be £0.01 or more
 nominalValue.error.maximum = The nominal value of each share must be £999,999,999 or less
 nominalValue.error.required = Enter the nominal value of each share in pounds
-
-nominalValue.error.invalid = The nominal value of each share must be a number and can include up to two decimal places, like £30 or £28.60
-nominalValue.error.minimum = The nominal value of each share must be £0.01 or more
-nominalValue.error.maximum = The nominal value of each share must be £999,999,999 or less
-nominalValue.error.required = Enter the nominal value of each share in pounds
