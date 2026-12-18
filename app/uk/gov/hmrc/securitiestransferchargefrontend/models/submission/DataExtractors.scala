@@ -36,7 +36,7 @@ object DataExtractors {
       // Exact name match, the same as the tax calculators, so the tax shown and the percentage submitted agree.
       reliefs.find(_.name == reliefName) match
         case Some(relief) => Some(relief.rate)
-        case None         => throw new UnknownReliefException(s"Relief '$reliefName' is not in the list of reliefs $where")
+        case None => throw new UnknownReliefException(s"Relief '$reliefName' is not in the list of reliefs $where")
 
   private[submission] def required[A](value: Option[A], fieldName: String, rowNumber: Int): A =
     value.getOrElse(
@@ -44,7 +44,7 @@ object DataExtractors {
     )
 
   private[submission] def conditional[A](required: => Boolean)
-                            (value: Option[A], fieldName: String, rowNumber: Int): Option[A] = {
+                                        (value: Option[A], fieldName: String, rowNumber: Int): Option[A] = {
 
     value match {
       case Some(v) => Some(v)
@@ -58,10 +58,10 @@ object DataExtractors {
 
   private type DataExtractor[A] = ParsedStcRow => A
   private type OptionalDataExtractor[A] = ParsedStcRow => Option[A]
-  
+
   private[submission] val connectedPersons: DataExtractor[Boolean] =
     row => required(row.connectedPersons, "connectedPersons", row.rowNumber)
-    
+
   private[submission] val marketValue: OptionalDataExtractor[BigDecimal] =
     row => conditional(connectedPersons(row))(row.totalMarketValue.map(BigDecimal.apply), "totalMarketValue", row.rowNumber)
 
@@ -78,7 +78,7 @@ object DataExtractors {
 
   private[submission] val reliefClaimed: DataExtractor[Boolean] =
     row => required(row.applyingForRelief, "applyingForRelief", row.rowNumber)
-    
+
   private[submission] def reliefPercentage(row: ParsedStcRow, reliefs: Seq[Relief]): Option[Int] =
     reliefPercentageFor(reliefClaimed(row), row.whatReliefAreYouApplyingFor, reliefs, s"on row ${row.rowNumber}")
 
@@ -93,6 +93,9 @@ object DataExtractors {
 
   private[submission] val getReliefClaimedName: OptionalDataExtractor[String] =
     row => conditional(reliefClaimed(row))(row.whatReliefAreYouApplyingFor, "whatReliefAreYouApplyingFor", row.rowNumber)
+
+  private[submission] val nominalValue: DataExtractor[BigDecimal] =
+    row => required(row.nominalValue.map(BigDecimal.apply), "nominalValue", row.rowNumber)
 
   private[submission] val getMainSellerDetails: DataExtractor[SingleTransferSellerDetails] = row =>
     SingleTransferSellerDetails(

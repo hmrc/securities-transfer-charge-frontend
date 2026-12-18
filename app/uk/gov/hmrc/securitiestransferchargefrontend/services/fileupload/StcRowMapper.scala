@@ -123,6 +123,8 @@ class StcRowMapper(columnIndex: ColumnIndexBuilder) {
         readString(row, columnIndex.find(StcColumns.purchaseReason)),
 
       purchaseForCancellation =
-        readBoolean(row, columnIndex.find(StcColumns.purchasedForCancellation))
+        readBoolean(row, columnIndex.find(StcColumns.purchasedForCancellation)),
+      nominalValue =
+        readAmount(row, columnIndex.find(StcColumns.nominalValue))
     )
 }

@@ -78,7 +78,7 @@ object RowTransforms {
         },
         typeOfSecurity = shareType(parsedRow),
         numberOfShares = getNumberOfShares(parsedRow),
-        nominalValue = None,
+        nominalValue = Some(nominalValue(parsedRow)),
         marketValue = marketValue(parsedRow),
         qualifyAsTreasuryShares = parsedRow.purchaseForCancellation,
         maxPricePaid = parsedRow.maxSharePrice.map(s => BigDecimal(s)),
@@ -105,7 +105,7 @@ object RowTransforms {
         email = buyerEmail(affinityData),
         uniqueId = uniqueId(affinityData),
         taxRate = BuyerTaxRate.HalfPercent,
-        isPLC = None // this will come from the company details page
+        isPLC = None // will infer this from the min and max share price from the template covered in STOSB-2706
       ),
       otherBuyers = None,
       agentDetails = agentDetails(agentReference).lift(affinityData)

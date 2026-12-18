@@ -75,7 +75,8 @@ class StcFileValidationServiceSpec extends SpecBase {
         maxSharePrice = None,
         sharePurchaseReason = None,
         purchaseForCancellation = None,
-        purchasingShares = None
+        purchasingShares = None,
+        nominalValue = None
       ),
       validationErrors = Seq.empty
     )
@@ -116,7 +117,8 @@ class StcFileValidationServiceSpec extends SpecBase {
         maxSharePrice = None,
         sharePurchaseReason = None,
         purchaseForCancellation = None,
-        purchasingShares = None
+        purchasingShares = None,
+        nominalValue = None
       ),
       validationErrors = Seq(
         StcRowValidationError(
