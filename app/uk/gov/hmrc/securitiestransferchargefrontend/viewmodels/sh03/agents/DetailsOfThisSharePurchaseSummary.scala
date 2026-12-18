@@ -28,7 +28,7 @@ import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.implicits.*
 
 object DetailsOfThisSharePurchaseSummary  {
 
-  def rows(answers: UserAnswers, showMarketValue: Boolean = false)(implicit messages: Messages): Seq[SummaryListRow] = {
+  def rows(answers: UserAnswers)(implicit messages: Messages): Seq[SummaryListRow] = {
     answers.get(DetailsOfThisSharePurchasePage).toSeq.flatMap { answer =>
 
       val numberOfSharesRow = SummaryListRowViewModel(
@@ -49,29 +49,16 @@ object DetailsOfThisSharePurchaseSummary  {
         )
       )
 
-      val amountPaidRow = SummaryListRowViewModel(
-        key = "agent.sh03.detailsOfSharePurchase.amountPaid",
-        value = ValueViewModel(HtmlFormat.escape(currencyFormat(answer.amountPaid)).toString),
+      val nominalValueRow = SummaryListRowViewModel(
+        key = "agent.sh03.detailsOfSharePurchase.nominalValue",
+        value = ValueViewModel(HtmlFormat.escape(currencyFormat(answer.nominalValue)).toString),
         actions = Seq(
           ActionItemViewModel("site.change", routes.DetailsOfThisSharePurchaseController.onPageLoad(CheckMode).url)
-            .withVisuallyHiddenText(messages("detailsOfThisTransfer.amountPaid.change.hidden"))
+            .withVisuallyHiddenText(messages("agent.sh03.detailsOfThisTransfer.nominalValue.change.hidden"))
         )
       )
 
-      val marketValueRow = if (showMarketValue) {
-        answer.marketValue.map { v =>
-          SummaryListRowViewModel(
-            key = "agent.sh03.detailsOfSharePurchase.marketValue",
-            value = ValueViewModel(HtmlFormat.escape(currencyFormat(v)).toString),
-            actions = Seq(
-              ActionItemViewModel("site.change", routes.DetailsOfThisSharePurchaseController.onPageLoad(CheckMode).url)
-                .withVisuallyHiddenText(messages("detailsOfThisTransfer.marketValue.change.hidden"))
-            )
-          )
-        }
-      } else None
-
-      Seq(numberOfSharesRow, typeOfSharesRow, amountPaidRow) ++ marketValueRow
+      Seq(numberOfSharesRow, typeOfSharesRow, nominalValueRow)
     }
   }
 }

@@ -45,22 +45,44 @@ class CheckYourAnswersRowBuilderSpec extends SpecBase {
     }
 
     "buildTransferDetailsRows" - {
+      "must show the Amount paid for the shares row when the amount paid has been given" in {
+        val answers = emptyUserAnswers.set(AmountPaidForSharesPage, BigDecimal("1000.00")).success.value
+
+        val rows = CheckYourAnswersRowBuilder.buildTransferDetailsRows(answers)
+
+        rows.size mustBe 1
+      }
+
+      "must not show the Market Value row when ConnectedPersons is false, even if a market value is held" in {
+        val answers = emptyUserAnswers
+          .set(TotalMarketValuePage, BigDecimal("1200.00")).success.value
+          .set(ConnectedPersonsPage, false).success.value
+
+        val rows = CheckYourAnswersRowBuilder.buildTransferDetailsRows(answers)
+
+        rows.size mustBe 1
+      }
+
       "must conditionally show Market Value row based on ConnectedPersons being true" in {
-        val details = DetailsOfThisSharePurchase(100, "Ordinary", BigDecimal("1000.00"), Some(BigDecimal("1200.00")))
+        val details = DetailsOfThisSharePurchase(100, "Ordinary", BigDecimal("0.10"))
 
         val answersConnected = emptyUserAnswers
           .set(ConnectedPersonsPage, true).success.value
           .set(DetailsOfThisSharePurchasePage, details).success.value
+          .set(AmountPaidForSharesPage, BigDecimal("1000.00")).success.value
+          .set(TotalMarketValuePage, BigDecimal("1200.00")).success.value
 
         val rowsConnected = CheckYourAnswersRowBuilder.buildTransferDetailsRows(answersConnected)
-        rowsConnected.size mustBe 5
+        rowsConnected.size mustBe 6
 
         val answersNotConnected = emptyUserAnswers
           .set(ConnectedPersonsPage, false).success.value
           .set(DetailsOfThisSharePurchasePage, details).success.value
+          .set(AmountPaidForSharesPage, BigDecimal("1000.00")).success.value
+          .set(TotalMarketValuePage, BigDecimal("1200.00")).success.value
 
         val rowsNotConnected = CheckYourAnswersRowBuilder.buildTransferDetailsRows(answersNotConnected)
-        rowsNotConnected.size mustBe 4
+        rowsNotConnected.size mustBe 5
       }
 
       "must include all standard single-row summaries when present in UserAnswers" in {

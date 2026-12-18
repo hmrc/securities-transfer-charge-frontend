@@ -34,6 +34,8 @@ case class Sh03Transaction(
                             applyingForRelief: Boolean,
                             whatReliefAreYouApplyingFor: Option[String],
                             detailsOfThisSharePurchase: DetailsOfThisSharePurchase,
+                            amountPaidForShares: BigDecimal,
+                            totalMarketValue: Option[BigDecimal],
                             maximumAmountPaid: Option[BigDecimal],
                             minimumAmountPaid: Option[BigDecimal],
                             chargingPoint: LocalDate,

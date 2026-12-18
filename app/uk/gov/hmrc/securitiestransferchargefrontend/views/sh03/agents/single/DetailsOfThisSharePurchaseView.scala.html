@@ -28,7 +28,7 @@
     saveAndReturnButton:SaveAndReturnButton
 )
 
-@(form: Form[_], mode: Mode, backLinkCall: Call,requireMarketValue: Boolean= true)(implicit request: Request[_], messages: Messages)
+@(form: Form[_], mode: Mode, backLinkCall: Call)(implicit request: Request[_], messages: Messages)
 
 @layout(pageTitle = title(form, messages("agent.sh03.detailsOfSharePurchase.title"), Some(messages("sh03.section.name"))), backLinkUrl = Some(backLinkCall.url)) {
 
@@ -58,25 +58,12 @@
 
         @govukInput(
             InputViewModel(
-                field = form("amountPaid"),
-                label = LabelViewModel(messages("agent.sh03.detailsOfSharePurchase.amountPaid"))
+                field = form("nominalValue"),
+                label = LabelViewModel(messages("agent.sh03.detailsOfSharePurchase.nominalValue"))
             )
-            .asNumeric()
             .withWidth(Fixed10)
             .withPrefix(PrefixOrSuffix(content = Text("£")))
         )
-
-        @if(requireMarketValue) {
-            @govukInput(
-                InputViewModel(
-                    field = form("marketValue"),
-                    label = LabelViewModel(messages("agent.sh03.detailsOfSharePurchase.marketValue"))
-                )
-                .asNumeric()
-                .withWidth(Fixed10)
-                .withPrefix(PrefixOrSuffix(content = Text("£")))
-            )
-        }
 
         @govukButton(
             ButtonViewModel(messages("site.save-and-continue.button"))

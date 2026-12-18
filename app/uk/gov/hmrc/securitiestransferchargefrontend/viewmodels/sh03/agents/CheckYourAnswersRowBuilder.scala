@@ -47,6 +47,10 @@ object CheckYourAnswersRowBuilder {
       Seq(WhatReliefAreYouApplyingForSummary.row(userAnswers)).flatten
     } else Seq.empty
 
+    val marketValueRow = if (isConnected) {
+      Seq(TotalMarketValueSummary.row(userAnswers)).flatten
+    } else Seq.empty
+
     val maxMinAmountRows = if (isPlc) {
       Seq(
         MaximumAmountPaidSummary.row(userAnswers),
@@ -61,7 +65,9 @@ object CheckYourAnswersRowBuilder {
         ApplyingForReliefSummary.row(userAnswers)
       ).flatten ++
       reliefTypeRow ++
-      DetailsOfThisSharePurchaseSummary.rows(userAnswers, showMarketValue = isConnected) ++
+      DetailsOfThisSharePurchaseSummary.rows(userAnswers) ++
+      Seq(AmountPaidForSharesSummary.row(userAnswers)).flatten ++
+      marketValueRow ++
       maxMinAmountRows ++
       Seq(ChargingPointSummary.row(userAnswers)).flatten
   }

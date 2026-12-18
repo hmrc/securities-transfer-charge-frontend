@@ -26,7 +26,6 @@ import uk.gov.hmrc.securitiestransferchargefrontend.forms.sh03.shared.DetailsOfT
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{Mode, UserAnswers}
 import uk.gov.hmrc.securitiestransferchargefrontend.navigation.Navigator
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.DetailsOfThisSharePurchasePage
-import uk.gov.hmrc.securitiestransferchargefrontend.utils.CommonHelpers.requireMarketValue
 import uk.gov.hmrc.securitiestransferchargefrontend.views.html.sh03.agents.single.DetailsOfThisSharePurchaseView
 
 import javax.inject.{Inject, Named}
@@ -44,7 +43,7 @@ class DetailsOfThisSharePurchaseController @Inject()(
                                      )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
   private def form(implicit request: StcDataRequest[_]) =
-    formProvider(requireMarketValue,request.request.affinityGroupKey)
+    formProvider(request.request.affinityGroupKey)
 
 
   lazy val backLinkCall: Mode => UserAnswers => Call =
@@ -58,14 +57,14 @@ class DetailsOfThisSharePurchaseController @Inject()(
         case Some(value) => form.fill(value)
       }
 
-      Ok(view(preparedForm, mode, backLinkCall(mode)(request.userAnswers), requireMarketValue))
+      Ok(view(preparedForm, mode, backLinkCall(mode)(request.userAnswers)))
   }
 
   def onSubmit(mode: Mode): Action[AnyContent] = (stcAuthEnrolled andThen getData andThen requireData).async {
     implicit request =>
       form.bindFromRequest().fold(
         formWithErrors =>
-          Future.successful(BadRequest(view(formWithErrors, mode, backLinkCall(mode)(request.userAnswers), requireMarketValue))),
+          Future.successful(BadRequest(view(formWithErrors, mode, backLinkCall(mode)(request.userAnswers)))),
 
         detailsOfTransfer =>
           for {

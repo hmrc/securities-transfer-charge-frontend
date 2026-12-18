@@ -20,7 +20,6 @@ import base.SpecBase
 import org.mockito.Mockito.when
 import org.scalatestplus.mockito.MockitoSugar
 import uk.gov.hmrc.securitiestransferchargefrontend.models.Relief
-import uk.gov.hmrc.securitiestransferchargefrontend.models.sh03.shared.DetailsOfThisSharePurchase
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03._
 import uk.gov.hmrc.securitiestransferchargefrontend.services.sh03.TaxDueCalculationService
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
@@ -40,9 +39,9 @@ class TaxDueCalculationServiceSpec extends SpecBase with MockitoSugar {
 
     "calculateTaxDue" - {
       "must calculate tax at fixed 0.5% when amount paid is higher" in {
-        val detailsOfPurchase = DetailsOfThisSharePurchase(100, "Ordinary", BigDecimal("10000"), Some(BigDecimal("8000")))
         val userAnswers = emptyUserAnswers
-          .set(DetailsOfThisSharePurchasePage, detailsOfPurchase).success.value
+          .set(AmountPaidForSharesPage, BigDecimal("10000")).success.value
+          .set(TotalMarketValuePage, BigDecimal("8000")).success.value
           .set(ApplyingForReliefPage, false).success.value
 
         val result = service.calculateTaxDue(userAnswers, noReliefs)
@@ -51,9 +50,19 @@ class TaxDueCalculationServiceSpec extends SpecBase with MockitoSugar {
       }
 
       "must calculate tax at fixed 0.5% when market value is higher" in {
-        val detailsOfPurchase = DetailsOfThisSharePurchase(100, "Ordinary", BigDecimal("8000"), Some(BigDecimal("10000")))
         val userAnswers = emptyUserAnswers
-          .set(DetailsOfThisSharePurchasePage, detailsOfPurchase).success.value
+          .set(AmountPaidForSharesPage, BigDecimal("8000")).success.value
+          .set(TotalMarketValuePage, BigDecimal("10000")).success.value
+          .set(ApplyingForReliefPage, false).success.value
+
+        val result = service.calculateTaxDue(userAnswers, noReliefs)
+
+        result mustBe BigDecimal("50.00")
+      }
+
+      "must calculate tax on the amount paid when there is no market value" in {
+        val userAnswers = emptyUserAnswers
+          .set(AmountPaidForSharesPage, BigDecimal("10000")).success.value
           .set(ApplyingForReliefPage, false).success.value
 
         val result = service.calculateTaxDue(userAnswers, noReliefs)
@@ -65,9 +74,9 @@ class TaxDueCalculationServiceSpec extends SpecBase with MockitoSugar {
         val testRelief = Relief("Test Relief", 50)
         val reliefs: Seq[Relief] = Seq(testRelief)
 
-        val detailsOfPurchase = DetailsOfThisSharePurchase(100, "Ordinary", BigDecimal("10000"), Some(BigDecimal("10000")))
         val userAnswers = emptyUserAnswers
-          .set(DetailsOfThisSharePurchasePage, detailsOfPurchase).success.value
+          .set(AmountPaidForSharesPage, BigDecimal("10000")).success.value
+          .set(TotalMarketValuePage, BigDecimal("10000")).success.value
           .set(ApplyingForReliefPage, true).success.value
           .set(WhatReliefAreYouApplyingForPage, "Test Relief").success.value
 
@@ -80,9 +89,9 @@ class TaxDueCalculationServiceSpec extends SpecBase with MockitoSugar {
         val testRelief = Relief("Full Relief", 100)
         val reliefs: Seq[Relief] = Seq(testRelief)
 
-        val detailsOfPurchase = DetailsOfThisSharePurchase(100, "Ordinary", BigDecimal("10000"), Some(BigDecimal("10000")))
         val userAnswers = emptyUserAnswers
-          .set(DetailsOfThisSharePurchasePage, detailsOfPurchase).success.value
+          .set(AmountPaidForSharesPage, BigDecimal("10000")).success.value
+          .set(TotalMarketValuePage, BigDecimal("10000")).success.value
           .set(ApplyingForReliefPage, true).success.value
           .set(WhatReliefAreYouApplyingForPage, "Full Relief").success.value
 
@@ -95,9 +104,9 @@ class TaxDueCalculationServiceSpec extends SpecBase with MockitoSugar {
         val testRelief = Relief("Over Relief", 150)
         val reliefs: Seq[Relief] = Seq(testRelief)
 
-        val detailsOfPurchase = DetailsOfThisSharePurchase(100, "Ordinary", BigDecimal("10000"), Some(BigDecimal("10000")))
         val userAnswers = emptyUserAnswers
-          .set(DetailsOfThisSharePurchasePage, detailsOfPurchase).success.value
+          .set(AmountPaidForSharesPage, BigDecimal("10000")).success.value
+          .set(TotalMarketValuePage, BigDecimal("10000")).success.value
           .set(ApplyingForReliefPage, true).success.value
           .set(WhatReliefAreYouApplyingForPage, "Over Relief").success.value
 
@@ -115,9 +124,9 @@ class TaxDueCalculationServiceSpec extends SpecBase with MockitoSugar {
       }
 
       "must round to 2 decimal places correctly" in {
-        val detailsOfPurchase = DetailsOfThisSharePurchase(100, "Ordinary", BigDecimal("10001"), Some(BigDecimal("10001")))
         val userAnswers = emptyUserAnswers
-          .set(DetailsOfThisSharePurchasePage, detailsOfPurchase).success.value
+          .set(AmountPaidForSharesPage, BigDecimal("10001")).success.value
+          .set(TotalMarketValuePage, BigDecimal("10001")).success.value
           .set(ApplyingForReliefPage, false).success.value
 
         val result = service.calculateTaxDue(userAnswers, noReliefs)

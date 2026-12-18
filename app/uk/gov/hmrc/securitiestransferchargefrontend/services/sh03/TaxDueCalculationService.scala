@@ -19,7 +19,7 @@ package uk.gov.hmrc.securitiestransferchargefrontend.services.sh03
 import uk.gov.hmrc.securitiestransferchargefrontend.config.FrontendAppConfig
 import uk.gov.hmrc.securitiestransferchargefrontend.models.stf.fileupload.ParsedStcRow
 import uk.gov.hmrc.securitiestransferchargefrontend.models.{Relief, UserAnswers}
-import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.{ApplyingForReliefPage, ChargingPointPage, DetailsOfThisSharePurchasePage, WhatReliefAreYouApplyingForPage}
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.sh03.{ApplyingForReliefPage, ChargingPointPage, AmountPaidForSharesPage, TotalMarketValuePage, WhatReliefAreYouApplyingForPage}
 import uk.gov.hmrc.securitiestransferchargefrontend.viewmodels.sh03.agents.bulk.TransferRow
 
 import java.time.LocalDate
@@ -58,11 +58,11 @@ class TaxDueCalculationService @Inject()(
   }
 
   private def getAmountPaid(userAnswers: UserAnswers): BigDecimal = {
-    userAnswers.get(DetailsOfThisSharePurchasePage).map(_.amountPaid).getOrElse(BigDecimal(0))
+    userAnswers.get(AmountPaidForSharesPage).getOrElse(BigDecimal(0))
   }
 
   private def getMarketValue(userAnswers: UserAnswers): BigDecimal = {
-    userAnswers.get(DetailsOfThisSharePurchasePage).flatMap(_.marketValue).getOrElse(BigDecimal(0))
+    userAnswers.get(TotalMarketValuePage).getOrElse(BigDecimal(0))
   }
   
   private def getReliefPercentage(userAnswers: UserAnswers, reliefs: Seq[Relief]): Option[BigDecimal] = {

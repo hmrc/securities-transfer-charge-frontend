@@ -96,6 +96,8 @@ class Sh03OrgNavigator @Inject()(
         .addMapping(ApplyingForReliefPage, sh03OrgSingleRoutes.ApplyingForReliefController.onPageLoad)
         .addMapping(WhatReliefAreYouApplyingForPage, sh03OrgSingleRoutes.WhatReliefAreYouApplyingForController.onPageLoad)
         .addMapping(DetailsOfThisSharePurchasePage, sh03OrgSingleRoutes.DetailsOfThisSharePurchaseController.onPageLoad)
+        .addMapping(AmountPaidForSharesPage, sh03OrgSingleRoutes.AmountPaidForSharesController.onPageLoad)
+        .addMapping(TotalMarketValuePage, sh03OrgSingleRoutes.TotalMarketValueController.onPageLoad)
         .addMapping(MaximumAmountPaidPage, sh03OrgSingleRoutes.MaximumAmountPaidController.onPageLoad)
         .addMapping(MinimumAmountPaidPage, sh03OrgSingleRoutes.MinimumAmountPaidController.onPageLoad)
         .addMapping(ChargingPointPage, sh03OrgSingleRoutes.ChargingPointController.onPageLoad)
@@ -104,12 +106,6 @@ class Sh03OrgNavigator @Inject()(
         .addMapping(BulkCompanyDetailsPage, sh03OrgBulkRoutes.CompanyDetailsController.onPageLoad)
         .addMapping(BulkRoleAtPurchasingCompanyPage, mode => sh03OrgBulkRoutes.RoleAtPurchasingCompanyController.onPageLoad(mode, None))
         .build
-
-    override protected def pageHasValidDataAtPath(userAnswers: UserAnswers, page: GettablePage[_]): Boolean = page match {
-      case DetailsOfThisSharePurchasePage if userAnswers.get(ConnectedPersonsPage).contains(true) =>
-        userAnswers.get(DetailsOfThisSharePurchasePage).exists(_.marketValue.isDefined)
-      case _ => super.pageHasValidDataAtPath(userAnswers, page)
-    }
 
   }
 }

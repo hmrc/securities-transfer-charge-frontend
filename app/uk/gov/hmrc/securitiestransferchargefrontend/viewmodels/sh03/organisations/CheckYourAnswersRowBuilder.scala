@@ -29,8 +29,10 @@ object CheckYourAnswersRowBuilder {
   }
 
   def buildTransferDetailsRows(userAnswers: UserAnswers)(implicit messages: Messages): Seq[SummaryListRow] = {
-    
-    val showMarketValue = userAnswers.get(ConnectedPersonsPage).getOrElse(false)
+
+    val marketValueRow = if (userAnswers.get(ConnectedPersonsPage).contains(true)) {
+      Seq(TotalMarketValueSummary.row(userAnswers)).flatten
+    } else Seq.empty
 
     Seq(
       ReasonForPurchaseSummary.row(userAnswers),
@@ -39,7 +41,9 @@ object CheckYourAnswersRowBuilder {
       ApplyingForReliefSummary.row(userAnswers),
       WhatReliefAreYouApplyingForSummary.row(userAnswers)
     ).flatten ++
-      DetailsOfThisSharePurchaseSummary.rows(userAnswers, showMarketValue) ++
+      DetailsOfThisSharePurchaseSummary.rows(userAnswers) ++
+      Seq(AmountPaidForSharesSummary.row(userAnswers)).flatten ++
+      marketValueRow ++
       Seq(
         MaximumAmountPaidSummary.row(userAnswers),
         MinimumAmountPaidSummary.row(userAnswers),

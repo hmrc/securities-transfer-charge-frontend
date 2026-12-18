@@ -79,6 +79,8 @@ class EtmpSubmissionServiceSpec extends AnyFreeSpec with Matchers with SpecBase 
     applyingForRelief = false,
     whatReliefAreYouApplyingFor = None,
     detailsOfThisSharePurchase = Fixtures.sh03DetailsOfThisSharePurchase,
+    amountPaidForShares = BigDecimal(56999),
+    totalMarketValue = None,
     maximumAmountPaid = Some(BigDecimal(1500)),
     minimumAmountPaid = Some(BigDecimal(1000)),
     chargingPoint = LocalDate.now(),
