@@ -481,9 +481,9 @@ class TransferDetailsViewModelSpec extends SpecBase with GuiceOneAppPerSuite {
         rowFor(list, "org.sh03.treasuryShares.checkYourAnswersLabel") mustBe None
       }
 
-      "leave out the relief, nominal value, market value and max/min rows when ETMP doesn't hold them" in {
+      "leave out the relief,market value and max/min rows when ETMP doesn't hold them" in {
         val list = transferList(sh03(withDetails(_.copy(
-          reliefClaimedName = None, nominalValue = None, marketValue = None, maxPricePaid = None, minPricePaid = None,
+          reliefClaimedName = None, marketValue = None, maxPricePaid = None, minPricePaid = None,
           isConnectedPartiesTransactions = false
         ))))
         valueOf(list, "org.sh03.applyingForRelief.checkYourAnswersLabel") mustBe messages("site.no")
