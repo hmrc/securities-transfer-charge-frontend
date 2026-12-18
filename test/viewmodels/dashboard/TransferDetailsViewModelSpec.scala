@@ -490,7 +490,6 @@ class TransferDetailsViewModelSpec extends SpecBase with GuiceOneAppPerSuite {
         valueOf(list, "org.sh03.connectedPersons.checkYourAnswersLabel") mustBe messages("site.no")
         Seq(
           "org.sh03.whatReliefAreYouApplyingFor.checkYourAnswersLabel",
-          "transferDetails.sh03.nominalValue",
           "org.transferDetails.sh03.detailsOfSharePurchase.marketValue",
           "org.transferDetails.sh03.maximumAmountPaid",
           "org.transferDetails.sh03.minimumAmountPaid"
