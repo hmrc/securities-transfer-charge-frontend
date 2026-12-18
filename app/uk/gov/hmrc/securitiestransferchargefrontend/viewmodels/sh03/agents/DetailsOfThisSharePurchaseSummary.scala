@@ -50,7 +50,7 @@ object DetailsOfThisSharePurchaseSummary  {
       )
 
       val nominalValueRow = SummaryListRowViewModel(
-        key = "agent.sh03.detailsOfSharePurchase.nominalValue",
+        key = "agent.sh03.detailsOfSharePurchase.nominalValue.checkYourAnswersLabel",
         value = ValueViewModel(HtmlFormat.escape(currencyFormat(answer.nominalValue)).toString),
         actions = Seq(
           ActionItemViewModel("site.change", routes.DetailsOfThisSharePurchaseController.onPageLoad(CheckMode).url)
