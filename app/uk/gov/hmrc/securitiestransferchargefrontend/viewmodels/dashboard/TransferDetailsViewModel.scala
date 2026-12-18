@@ -226,6 +226,7 @@ object TransferDetailsViewModel {
       relief.map(row(s"$affinityKey.sh03.whatReliefAreYouApplyingFor.checkYourAnswersLabel", _)),
       Some(row(s"$affinityKey.sh03.detailsOfSharePurchase.numberOfShares", CommonHelpers.formatWithCommas(details.numberOfShares))),
       Some(row(s"$affinityKey.sh03.detailsOfSharePurchase.typeOfShares", details.typeOfSecurity)),
+      details.nominalValue.map(v => row("transferDetails.sh03.nominalValue", currency(v))),
       Some(row(s"$affinityKey.transferDetails.sh03.amountPaid", currency(details.considerationActual))),
       details.marketValue.map(v => row(s"$affinityKey.transferDetails.sh03.detailsOfSharePurchase.marketValue", currency(v))),
       details.maxPricePaid.map(v => row(s"$affinityKey.transferDetails.sh03.maximumAmountPaid", currency(v))),

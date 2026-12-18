@@ -395,6 +395,7 @@ class TransferDetailsViewModelSpec extends SpecBase with GuiceOneAppPerSuite {
           reasonForPurchase = Some(ReasonForPurchase.Both),
           typeOfSecurity = "Ordinary shares",
           numberOfShares = 1500,
+          nominalValue = Some(BigDecimal("0.25")),
           marketValue = Some(BigDecimal(9000)),
           maxPricePaid = Some(BigDecimal(6)),
           minPricePaid = Some(BigDecimal(4)),
@@ -444,6 +445,7 @@ class TransferDetailsViewModelSpec extends SpecBase with GuiceOneAppPerSuite {
           "org.sh03.whatReliefAreYouApplyingFor.checkYourAnswersLabel",
           "org.sh03.detailsOfSharePurchase.numberOfShares",
           "org.sh03.detailsOfSharePurchase.typeOfShares",
+          "transferDetails.sh03.nominalValue",
           "org.transferDetails.sh03.amountPaid",
           "org.transferDetails.sh03.detailsOfSharePurchase.marketValue",
           "org.transferDetails.sh03.maximumAmountPaid",
@@ -458,6 +460,7 @@ class TransferDetailsViewModelSpec extends SpecBase with GuiceOneAppPerSuite {
           "Employee share scheme",
           "1,500",
           "Ordinary shares",
+          "£0.25",
           "£7,500",
           "£9,000",
           "£6",
@@ -478,14 +481,16 @@ class TransferDetailsViewModelSpec extends SpecBase with GuiceOneAppPerSuite {
         rowFor(list, "org.sh03.treasuryShares.checkYourAnswersLabel") mustBe None
       }
 
-      "leave out the relief, market value and max/min rows when ETMP doesn't hold them" in {
+      "leave out the relief, nominal value, market value and max/min rows when ETMP doesn't hold them" in {
         val list = transferList(sh03(withDetails(_.copy(
-          reliefClaimedName = None, marketValue = None, maxPricePaid = None, minPricePaid = None, isConnectedPartiesTransactions = false
+          reliefClaimedName = None, nominalValue = None, marketValue = None, maxPricePaid = None, minPricePaid = None,
+          isConnectedPartiesTransactions = false
         ))))
         valueOf(list, "org.sh03.applyingForRelief.checkYourAnswersLabel") mustBe messages("site.no")
         valueOf(list, "org.sh03.connectedPersons.checkYourAnswersLabel") mustBe messages("site.no")
         Seq(
           "org.sh03.whatReliefAreYouApplyingFor.checkYourAnswersLabel",
+          "transferDetails.sh03.nominalValue",
           "org.transferDetails.sh03.detailsOfSharePurchase.marketValue",
           "org.transferDetails.sh03.maximumAmountPaid",
           "org.transferDetails.sh03.minimumAmountPaid"
@@ -514,9 +519,15 @@ class TransferDetailsViewModelSpec extends SpecBase with GuiceOneAppPerSuite {
         section(sh03(transaction), "transferDetails.declaration.heading").rows mustBe empty
       }
 
+      "show the nominal value" in {
+        val model = build(transferWith(tax()), transaction = sh03Transaction, declareeName = Some("James White"))
+        valueOf(transferList(model), "transferDetails.sh03.nominalValue") mustBe "£0.25"
+      }
+
       "use the transfer details page labels for the amounts" in {
         val list = transferList(sh03())
         Seq(
+          "transferDetails.sh03.nominalValue" -> "£0.25",
           "org.transferDetails.sh03.amountPaid" -> "£7,500",
           "org.transferDetails.sh03.detailsOfSharePurchase.marketValue" -> "£9,000",
           "org.transferDetails.sh03.maximumAmountPaid" -> "£6",
