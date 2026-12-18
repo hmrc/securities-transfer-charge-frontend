@@ -65,6 +65,11 @@ class StfConfirmationViewModelSpec extends SpecBase {
       vm.transferReference mustBe None
       vm.wording mustBe ".sh03.bulk"
     }
+    "shows whole pound totals without decimals, and pence with two" in {
+      StfConfirmationViewModel(response(100, 0))(JourneyType.STF, isBulk = false).totalToPay mustBe "£100"
+      StfConfirmationViewModel(response(1000.10, 0))(JourneyType.STF, isBulk = false).totalToPay mustBe "£1,000.10"
+      StfConfirmationViewModel(response(0, 105.50))(JourneyType.STF, isBulk = false).totalToPay mustBe "£105.50"
+    }
     "formats the total and dates" in {
       val vm = StfConfirmationViewModel(response(10, 0.10))(JourneyType.STF, isBulk = false)
       vm.totalToPay mustBe "£10.10"
