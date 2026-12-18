@@ -1588,6 +1588,7 @@ agent.transferDetails.sh03.amountPaid = Amount paid for the shares in pounds
 agent.transferDetails.sh03.detailsOfSharePurchase.marketValue = Market value of the shares in pounds
 agent.transferDetails.sh03.maximumAmountPaid = Maximum amount paid for the shares
 agent.transferDetails.sh03.minimumAmountPaid = Minimum amount paid for the shares
+transferDetails.sh03.nominalValue = Nominal value of each share
 
 paidCharges.title = Paid charges
 paidCharges.heading = Paid charges
