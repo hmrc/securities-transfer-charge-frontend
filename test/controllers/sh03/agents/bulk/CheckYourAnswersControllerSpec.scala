@@ -109,7 +109,8 @@ class CheckYourAnswersControllerSpec extends SpecBase with FileUploadFixtures wi
       maxSharePrice = None,
       sharePurchaseReason = Some("treasury"),
       purchaseForCancellation = Some(false),
-      purchasingShares = None
+      purchasingShares = None,
+      nominalValue = Some("500")
     )
 
   private val mockRepository = mock[ParsedStcRowsRepository]

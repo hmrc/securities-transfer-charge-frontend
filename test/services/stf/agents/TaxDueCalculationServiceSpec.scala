@@ -63,7 +63,8 @@ class TaxDueCalculationServiceSpec extends SpecBase with MockitoSugar {
       maxSharePrice = None,
       sharePurchaseReason = None,
       purchaseForCancellation = None,
-      purchasingShares = None
+      purchasingShares = None,
+      nominalValue = Some("120")
     )
 
   "TaxDueCalculationService" - {

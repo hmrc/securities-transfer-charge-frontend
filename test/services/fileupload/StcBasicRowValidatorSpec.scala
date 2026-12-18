@@ -72,7 +72,8 @@ class StcBasicRowValidatorSpec extends SpecBase {
       minSharePrice = None,
       maxSharePrice = None,
       sharePurchaseReason = None,
-      purchaseForCancellation = None
+      purchaseForCancellation = None,
+      nominalValue = Some("500")
     )
 
   private val validator =

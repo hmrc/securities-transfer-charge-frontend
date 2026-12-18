@@ -93,7 +93,8 @@ trait FileUploadFixtures {
       maxSharePrice = Some("1"),
       sharePurchaseReason = Some(""),
       purchaseForCancellation = Some(false),
-      purchasingShares = Some(true)
+      purchasingShares = Some(true),
+      nominalValue = Some("500")
     )
 
   def validationResponseWithErrors(errors: Seq[StcRowValidationError]): StcFileValidationResponse =

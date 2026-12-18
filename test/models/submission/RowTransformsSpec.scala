@@ -79,7 +79,8 @@ class RowTransformsSpec extends AnyWordSpec with Matchers {
       maxSharePrice = Some("1000"), 
       sharePurchaseReason = Some("cancellation"), 
       purchaseForCancellation = Some(true),
-      purchasingShares = Some(true)
+      purchasingShares = Some(true),
+      nominalValue = Some("200")
     )
 
   "fromValidatedStcRow" should {
@@ -145,7 +146,7 @@ class RowTransformsSpec extends AnyWordSpec with Matchers {
           reasonForPurchase = Some(ReasonForPurchase.Both),
           typeOfSecurity = "Ordinary",
           numberOfShares = 1000,
-          nominalValue = None,
+          nominalValue = Some(BigDecimal("200")),
           marketValue = Some(BigDecimal("6000")),
           qualifyAsTreasuryShares = Some(true),
           maxPricePaid = Some(BigDecimal("1000")),

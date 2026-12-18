@@ -90,7 +90,8 @@ class StcUploadProcessingServiceSpec extends SpecBase with MockitoSugar {
           maxSharePrice = None,
           sharePurchaseReason = None,
           purchaseForCancellation = None,
-          purchasingShares = None
+          purchasingShares = None,
+          nominalValue = None
         ),
         validationErrors = Seq.empty
       )

@@ -65,7 +65,8 @@ class StcConditionalRowValidatorSpec extends SpecBase {
       maxSharePrice = None,
       sharePurchaseReason = None,
       purchaseForCancellation = None,
-      purchasingShares = Some(true)
+      purchasingShares = Some(true),
+      nominalValue = None
     )
 
   private val app = applicationBuilder().build()
