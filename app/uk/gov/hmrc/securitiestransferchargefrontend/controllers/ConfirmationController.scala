@@ -19,15 +19,16 @@ package uk.gov.hmrc.securitiestransferchargefrontend.controllers
 import uk.gov.hmrc.securitiestransferchargefrontend.utils.DateTimeFormats
 import uk.gov.hmrc.securitiestransferchargefrontend.config.CurrencyFormatter
 import play.api.i18n.{I18nSupport, Lang, Messages}
-import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
+import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Result}
 import uk.gov.hmrc.play.bootstrap.frontend.controller.FrontendBaseController
+import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.requests.StcDataRequest
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.actions.{StcAuthEnrolledAction, StcDataRequiredAction, StcDataRetrievalAction}
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.ConfirmationViewModel
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{ConfirmationViewModel, SubmissionConfirmationState, SubmissionConfirmationViewModel}
 import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.BulkConfirmationDetails
 import uk.gov.hmrc.securitiestransferchargefrontend.pages.BulkConfirmationDetailsPage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.{SessionRepository, TransactionResponseRepository}
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.shared.ConfirmationView
+import uk.gov.hmrc.securitiestransferchargefrontend.views.html.shared.{ConfirmationView, SubmissionConfirmationView}
 
 import javax.inject.{Inject, Named}
 import scala.concurrent.{ExecutionContext, Future}
@@ -39,10 +40,47 @@ class ConfirmationController @Inject()(
                                         requireData: StcDataRequiredAction,
                                         sessionRepository: SessionRepository,
                                         transactionResponseRepository: TransactionResponseRepository,
-                                        view: ConfirmationView
+                                        view: ConfirmationView,
+                                        submissionView: SubmissionConfirmationView
                                       )(implicit ec: ExecutionContext) extends FrontendBaseController with I18nSupport {
 
-  def onPageLoad(): Action[AnyContent] = (stcAuthEnrolled andThen getData andThen requireData).async { implicit request =>
+  // STF and SH03, single and bulk, share one page: states A, C and D at /submission-confirmation, and state B
+  // (nothing to pay) at /submission-processed.
+  def onPageLoad(): Action[AnyContent] = confirmation(processedPage = false)
+
+  def onSubmissionProcessed(): Action[AnyContent] = confirmation(processedPage = true)
+
+  private def confirmation(processedPage: Boolean): Action[AnyContent] =
+    (stcAuthEnrolled andThen getData andThen requireData).async { implicit request =>
+      val userAnswers = request.userAnswers
+      val isBulk      = userAnswers.get(BulkConfirmationDetailsPage).isDefined
+
+      submission(processedPage, isBulk)
+    }
+
+  private def submission(processedPage: Boolean, isBulk: Boolean)(implicit request: StcDataRequest[AnyContent]): Future[Result] = {
+    implicit val lang: Lang = messagesApi.preferred(request).lang
+    val userAnswers = request.userAnswers
+
+    transactionResponseRepository.retrieve(userAnswers.submissionId).map { response =>
+      val viewModel   = SubmissionConfirmationViewModel(response)(userAnswers.journeyType, isBulk)
+      val isProcessed = viewModel.state == SubmissionConfirmationState.NoTaxDueNoPenalties
+
+      // The session is only cleared when the page is shown, so the redirect below still has the user answers.
+      if isProcessed == processedPage then
+        sessionRepository.clear(userAnswers.userId)
+        Ok(submissionView(viewModel))
+      else if isProcessed then Redirect(routes.ConfirmationController.onSubmissionProcessed())
+      else Redirect(routes.ConfirmationController.onPageLoad())
+    }.recoverWith {
+      // A bulk submission is stored once ETMP has responded. Until the processing page waits for that, the
+      // response may not be there yet, so the original confirmation page is shown instead.
+      case _: NoSuchElementException if isBulk && !processedPage => legacy
+      case _: NoSuchElementException                             => Future.successful(Redirect(routes.JourneyRecoveryController.onPageLoad()))
+    }
+  }
+
+  private def legacy(implicit request: StcDataRequest[AnyContent]): Future[Result] = {
     implicit val messages: Messages = messagesApi.preferred(request)
     implicit val lang: Lang = messages.lang
 

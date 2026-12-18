@@ -16,8 +16,6 @@
 
 package controllers
 
-import uk.gov.hmrc.securitiestransferchargefrontend.utils.DateTimeFormats
-import uk.gov.hmrc.securitiestransferchargefrontend.config.CurrencyFormatter
 import base.SpecBase
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.*
@@ -28,10 +26,12 @@ import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.securitiestransferchargefrontend.controllers.routes
-import uk.gov.hmrc.securitiestransferchargefrontend.models.{ConfirmationViewModel, JourneyType}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.{JourneyType, SubmissionConfirmationViewModel}
+import uk.gov.hmrc.securitiestransferchargefrontend.models.submission.{BulkConfirmationDetails, StcChargeSuccess}
+import uk.gov.hmrc.securitiestransferchargefrontend.pages.BulkConfirmationDetailsPage
 import uk.gov.hmrc.securitiestransferchargefrontend.repositories.TransactionResponseRepository
 import uk.gov.hmrc.securitiestransferchargefrontend.services.SubmissionCreateResponseSuccess
-import uk.gov.hmrc.securitiestransferchargefrontend.views.html.shared.ConfirmationView
+import uk.gov.hmrc.securitiestransferchargefrontend.views.html.shared.SubmissionConfirmationView
 
 import java.time.LocalDate
 import scala.concurrent.Future
@@ -51,7 +51,9 @@ class ConfirmationControllerSpec extends SpecBase with MockitoSugar with BeforeA
         chargeReferences = Seq("CHARGE-REF-001"),
         taxDue = taxDue,
         paymentDueBy = paymentDueBy,
-        agentReference = None
+        agentReference = None,
+        charges = Seq(StcChargeSuccess(1, testUtrn, "desc", "CHARGE-REF-001", "STT", taxDue, "2024-12-31")),
+        submissionDate = Some(LocalDate.of(2024, 12, 1))
       )
 
       when(mockTransactionResponseRepository.retrieve(any()))
@@ -68,21 +70,128 @@ class ConfirmationControllerSpec extends SpecBase with MockitoSugar with BeforeA
         implicit val lang: Lang = msgs.lang
 
         val request = FakeRequest(GET, routes.ConfirmationController.onPageLoad().url)
-        val view = application.injector.instanceOf[ConfirmationView]
+        val view = application.injector.instanceOf[SubmissionConfirmationView]
         val result = route(application, request).value
 
-        val viewModel = ConfirmationViewModel(
-          submissionId = submissionId.value,
-          paymentDueBy = DateTimeFormats.formatDate(paymentDueBy),
-          reference = None,
-          taxDue = CurrencyFormatter.currencyFormat(taxDue),
-          journeyType = JourneyType.STF,
-          isAgent = false,
-          isBulk = false
-        )
+        val viewModel = SubmissionConfirmationViewModel(responseSuccess)(JourneyType.STF, isBulk = false)
 
         status(result) mustEqual OK
         contentAsString(result) mustEqual view(viewModel)(request, messages(application)).toString
+      }
+    }
+
+    "must show the STF confirmation page for a bulk submission using the stored response" in {
+      val response = SubmissionCreateResponseSuccess(
+        submissionId, testUtrn, Seq("REF"), BigDecimal(10), LocalDate.of(2024, 12, 31), None,
+        charges = Seq(StcChargeSuccess(1, testUtrn, "desc", "REF", "STT", BigDecimal(10), "2024-12-31")),
+        submissionDate = Some(LocalDate.of(2024, 12, 1)))
+      when(mockTransactionResponseRepository.retrieve(any())).thenReturn(Future.successful(response))
+
+      val details = BulkConfirmationDetails(submissionId, LocalDate.of(2024, 12, 31), BigDecimal(10), None)
+      val answers = emptyUserAnswers.set(BulkConfirmationDetailsPage, details).success.value
+      val application = applicationBuilder(userAnswers = Some(answers))
+        .overrides(bind[TransactionResponseRepository].toInstance(mockTransactionResponseRepository))
+        .build()
+
+      running(application) {
+        val result = route(application, FakeRequest(GET, routes.ConfirmationController.onPageLoad().url)).value
+        status(result) mustEqual OK
+        contentAsString(result) must include("Transfer reference numbers: Not issued yet")
+      }
+    }
+
+    "must show the new confirmation page for an SH03 bulk submission" in {
+      val response = SubmissionCreateResponseSuccess(
+        submissionId, testUtrn, Seq("REF"), BigDecimal(10), LocalDate.of(2024, 12, 31), None,
+        charges = Seq(StcChargeSuccess(1, testUtrn, "desc", "REF", "STT", BigDecimal(10), "2024-12-31")),
+        submissionDate = Some(LocalDate.of(2024, 12, 1)))
+      when(mockTransactionResponseRepository.retrieve(any())).thenReturn(Future.successful(response))
+
+      val details = BulkConfirmationDetails(submissionId, LocalDate.of(2024, 12, 31), BigDecimal(10), None)
+      val answers = emptyUserAnswers.copy(journeyType = JourneyType.SH03).set(BulkConfirmationDetailsPage, details).success.value
+      val application = applicationBuilder(userAnswers = Some(answers))
+        .overrides(bind[TransactionResponseRepository].toInstance(mockTransactionResponseRepository))
+        .build()
+
+      running(application) {
+        val result = route(application, FakeRequest(GET, routes.ConfirmationController.onPageLoad().url)).value
+        status(result) mustEqual OK
+        contentAsString(result) must (include("Transfer reference numbers: Not issued yet") and include("each share purchase"))
+      }
+    }
+
+    "must fall back to the original confirmation page for a bulk submission with no stored response yet" in {
+      when(mockTransactionResponseRepository.retrieve(any())).thenReturn(Future.failed(new NoSuchElementException("Not found")))
+
+      val details = BulkConfirmationDetails(submissionId, LocalDate.of(2024, 12, 31), BigDecimal(10), None)
+      val answers = emptyUserAnswers.set(BulkConfirmationDetailsPage, details).success.value
+      val application = applicationBuilder(userAnswers = Some(answers))
+        .overrides(bind[TransactionResponseRepository].toInstance(mockTransactionResponseRepository))
+        .build()
+
+      running(application) {
+        val result = route(application, FakeRequest(GET, routes.ConfirmationController.onPageLoad().url)).value
+        status(result) mustEqual OK
+        contentAsString(result) must include("Submission confirmation")
+      }
+    }
+
+    "must show the new confirmation page for an SH03 single submission" in {
+      val response = SubmissionCreateResponseSuccess(
+        submissionId, testUtrn, Seq("REF"), BigDecimal(10), LocalDate.of(2024, 12, 31), None,
+        charges = Seq(StcChargeSuccess(1, testUtrn, "desc", "REF", "STT", BigDecimal(10), "2024-12-31")),
+        submissionDate = Some(LocalDate.of(2024, 12, 1)))
+      when(mockTransactionResponseRepository.retrieve(any())).thenReturn(Future.successful(response))
+
+      val answers = emptyUserAnswers.copy(journeyType = JourneyType.SH03)
+      val application = applicationBuilder(userAnswers = Some(answers))
+        .overrides(bind[TransactionResponseRepository].toInstance(mockTransactionResponseRepository))
+        .build()
+
+      running(application) {
+        val result = route(application, FakeRequest(GET, routes.ConfirmationController.onPageLoad().url)).value
+        status(result) mustEqual OK
+        contentAsString(result) must (include("Total to pay") and include("share purchase"))
+      }
+    }
+
+    "must redirect to /submission-processed when nothing is due" in {
+      val response = SubmissionCreateResponseSuccess(
+        submissionId, testUtrn, Seq("REF"), BigDecimal(0), LocalDate.of(2024, 12, 31), None,
+        charges = Seq(StcChargeSuccess(1, testUtrn, "desc", "REF", "STT", BigDecimal(0), "2024-12-31")),
+        submissionDate = Some(LocalDate.of(2024, 12, 1)))
+      when(mockTransactionResponseRepository.retrieve(any())).thenReturn(Future.successful(response))
+
+      val application = applicationBuilder(userAnswers = Some(emptyUserAnswers))
+        .overrides(bind[TransactionResponseRepository].toInstance(mockTransactionResponseRepository))
+        .build()
+
+      running(application) {
+        val result = route(application, FakeRequest(GET, routes.ConfirmationController.onPageLoad().url)).value
+        status(result) mustEqual SEE_OTHER
+        redirectLocation(result).value mustEqual routes.ConfirmationController.onSubmissionProcessed().url
+
+        val processed = route(application, FakeRequest(GET, routes.ConfirmationController.onSubmissionProcessed().url)).value
+        status(processed) mustEqual OK
+        contentAsString(processed) must include("Submission processed")
+      }
+    }
+
+    "must redirect /submission-processed to /submission-confirmation when something is due" in {
+      val response = SubmissionCreateResponseSuccess(
+        submissionId, testUtrn, Seq("REF"), BigDecimal(10), LocalDate.of(2024, 12, 31), None,
+        charges = Seq(StcChargeSuccess(1, testUtrn, "desc", "REF", "STT", BigDecimal(10), "2024-12-31")),
+        submissionDate = Some(LocalDate.of(2024, 12, 1)))
+      when(mockTransactionResponseRepository.retrieve(any())).thenReturn(Future.successful(response))
+
+      val application = applicationBuilder(userAnswers = Some(emptyUserAnswers))
+        .overrides(bind[TransactionResponseRepository].toInstance(mockTransactionResponseRepository))
+        .build()
+
+      running(application) {
+        val result = route(application, FakeRequest(GET, routes.ConfirmationController.onSubmissionProcessed().url)).value
+        status(result) mustEqual SEE_OTHER
+        redirectLocation(result).value mustEqual routes.ConfirmationController.onPageLoad().url
       }
     }
 
