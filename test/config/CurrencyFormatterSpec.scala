@@ -18,7 +18,7 @@ package config
 
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.must.Matchers
-import uk.gov.hmrc.securitiestransferchargefrontend.config.CurrencyFormatter.currencyFormat
+import uk.gov.hmrc.securitiestransferchargefrontend.config.CurrencyFormatter.{amountFormat, currencyFormat}
 
 class CurrencyFormatterSpec extends AnyFreeSpec with Matchers {
 
@@ -51,6 +51,19 @@ class CurrencyFormatterSpec extends AnyFreeSpec with Matchers {
     "must round to two decimal places" in {
       currencyFormat(BigDecimal("10.005")) mustBe "£10.01"
       currencyFormat(BigDecimal("99.999")) mustBe "£100"
+    }
+  }
+
+  "amountFormat" - {
+
+    "must format the amount like currencyFormat but without the £ symbol" in {
+      amountFormat(BigDecimal("0.00")) mustBe "0"
+      amountFormat(BigDecimal("0.0")) mustBe "0"
+      amountFormat(BigDecimal("10.1")) mustBe "10.10"
+      amountFormat(BigDecimal("100.00")) mustBe "100"
+      amountFormat(BigDecimal("999.99")) mustBe "999.99"
+      amountFormat(BigDecimal("9000000")) mustBe "9,000,000"
+      amountFormat(BigDecimal("1234567.89")) mustBe "1,234,567.89"
     }
   }
 }

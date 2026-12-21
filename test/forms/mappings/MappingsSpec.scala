@@ -231,5 +231,31 @@ class MappingsSpec extends AnyFreeSpec with Matchers with OptionValues with Mapp
       val result = testForm.fill(1)
       result.apply("value").value.value mustEqual "1"
     }
+
+    "must unbind zero without decimal places" in {
+      testForm.fill(BigDecimal("0.00")).apply("value").value.value mustEqual "0"
+      testForm.fill(BigDecimal("0.0")).apply("value").value.value mustEqual "0"
+    }
+
+    "must unbind a whole amount without decimal places" in {
+      testForm.fill(BigDecimal("100.00")).apply("value").value.value mustEqual "100"
+    }
+
+    "must unbind pence to two decimal places" in {
+      testForm.fill(BigDecimal("10.1")).apply("value").value.value mustEqual "10.10"
+      testForm.fill(BigDecimal("193.54")).apply("value").value.value mustEqual "193.54"
+    }
+
+    "must unbind amounts over 3 digits with commas every three digits" in {
+      testForm.fill(BigDecimal("9000000")).apply("value").value.value mustEqual "9,000,000"
+      testForm.fill(BigDecimal("1234567.89")).apply("value").value.value mustEqual "1,234,567.89"
+    }
+
+    "must bind an unbound value back to the same amount" in {
+      Seq("0", "10.1", "193.54", "9000000", "1234567.89", "999999999.99").map(BigDecimal(_)).foreach { amount =>
+        val unbound = testForm.fill(amount).apply("value").value.value
+        testForm.bind(Map("value" -> unbound)).get mustEqual amount
+      }
+    }
   }
 }
