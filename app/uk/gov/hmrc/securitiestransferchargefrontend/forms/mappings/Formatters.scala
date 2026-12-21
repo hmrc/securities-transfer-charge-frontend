@@ -18,6 +18,7 @@ package uk.gov.hmrc.securitiestransferchargefrontend.forms.mappings
 
 import play.api.data.FormError
 import play.api.data.format.Formatter
+import uk.gov.hmrc.securitiestransferchargefrontend.config.CurrencyFormatter
 import uk.gov.hmrc.securitiestransferchargefrontend.models.Enumerable
 
 import scala.util.control.Exception.nonFatalCatch
@@ -144,6 +145,6 @@ trait Formatters {
           }
 
       override def unbind(key: String, value: BigDecimal): Map[String, String] =
-        baseFormatter.unbind(key, value.toString)
+        baseFormatter.unbind(key, CurrencyFormatter.amountFormat(value))
     }
 }

@@ -26,10 +26,17 @@ trait CurrencyFormatter {
    * Up to 2 decimal places are shown, unless the pence are zero, in which case no decimals are shown.
    * Amounts over 3 digits are grouped with commas every three digits.
    */
-  def currencyFormat(amt: BigDecimal): String = {
+  def currencyFormat(amt: BigDecimal): String =
+    s"£${amountFormat(amt)}"
+
+  /**
+   * Formats an amount the same way as [[currencyFormat]] but without the £ symbol, e.g. 10.10, 100, 9,000,000.
+   * Used to pre-fill currency inputs, which already show a £ prefix.
+   */
+  def amountFormat(amt: BigDecimal): String = {
     val rounded = amt.setScale(2, RoundingMode.HALF_UP)
-    if (rounded.isWhole) String.format(Locale.UK, "£%,.0f", rounded.bigDecimal)
-    else String.format(Locale.UK, "£%,.2f", rounded.bigDecimal)
+    if (rounded.isWhole) String.format(Locale.UK, "%,.0f", rounded.bigDecimal)
+    else String.format(Locale.UK, "%,.2f", rounded.bigDecimal)
   }
 }
 
