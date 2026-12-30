@@ -57,7 +57,8 @@ final case class SubmissionCreateResponseSuccess(
   taxDue: BigDecimal,
   paymentDueBy: LocalDate,
   agentReference: Option[String],
-  charges: Seq[StcChargeSuccess] = Seq.empty) extends SubmissionCreateResponse
+  charges: Seq[StcChargeSuccess] = Seq.empty,
+  submissionDate: Option[LocalDate] = None) extends SubmissionCreateResponse
 
 final case class SubmissionCreateResponsePartialFailure(
   submissionId: SubmissionId,

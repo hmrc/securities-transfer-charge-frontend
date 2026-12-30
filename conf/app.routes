@@ -34,6 +34,7 @@ GET        /stf/check-your-answers                      uk.gov.hmrc.securitiestr
 POST       /stf/check-your-answers                      uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.individuals.single.CheckYourAnswersController.onSubmit()
 
 GET        /submission-confirmation                     uk.gov.hmrc.securitiestransferchargefrontend.controllers.ConfirmationController.onPageLoad()
+GET        /submission-processed                        uk.gov.hmrc.securitiestransferchargefrontend.controllers.ConfirmationController.onSubmissionProcessed()
 
 GET        /stf/org/check-answers                  uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.organisations.single.CheckYourAnswersController.onPageLoad()
 POST       /stf/org/check-answers                  uk.gov.hmrc.securitiestransferchargefrontend.controllers.stf.organisations.single.CheckYourAnswersController.onSubmit()

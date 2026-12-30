@@ -40,3 +40,35 @@
 .stc-notification-banner--full-width .govuk-notification-banner__content > * {
     max-width: none;
 }
+
+// STF single submission confirmation (states A, C and D): the payment summary sits in a blue box.
+.stc-payment-panel {
+    background-color: #1d70b8;
+    color: #ffffff;
+    padding: 30px;
+    margin-bottom: 30px;
+
+    .govuk-heading-l,
+    .govuk-body {
+        color: #ffffff;
+    }
+
+    .govuk-link,
+    .govuk-link:link,
+    .govuk-link:visited {
+        color: #ffffff;
+    }
+
+    .govuk-link:hover {
+        color: #ffffff;
+        text-decoration-thickness: 3px;
+    }
+
+    .govuk-link:focus {
+        color: #0b0c0c;
+    }
+
+    .govuk-button-group {
+        margin-bottom: 0;
+    }
+}

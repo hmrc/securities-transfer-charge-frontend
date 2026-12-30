@@ -243,6 +243,8 @@ final class TransactionSubmissionServiceImpl @Inject()(
     val submissionId = successResponse.submissionId
     logger.info(s"Successful response from ETMP for ${transferType.toString} bulk submission ${submissionId}")
     bulkStatusService.markAsSuccessful(submissionId)
+    // The STF confirmation page is built from the stored response, the same as for a single submission.
+    transactionResponseRepository.store(submissionId, successResponse)
     auditService.audit(AuditModel(SubmissionSuccess, subscriptionId, affinityGroup, credentialId, Some(submissionId), AuditType.fromTransferType(transferType)))
     saveAndReturnClient.deleteDraft(submissionId)
     sendBulkSubmissionDataToNRS(submissionId,successResponse.utrn)
